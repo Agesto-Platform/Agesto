@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Screen } from '@/ui/Screen'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { useAuth } from '@/auth/useAuth'
 import { ApiError } from '@/lib/errors'
 import { PendenciasDeOutraContaError } from '@/auth/localData'
@@ -11,6 +11,8 @@ import { DEMO_EMAIL, DEMO_SENHA } from '@/mocks/handlers'
 import { config } from '@/lib/config'
 
 export default function Login() {
+  const styles = useEstilos()
+  const cores = useCores()
   const { login } = useAuth()
   const router = useRouter()
   const [email, setEmail] = useState('')
@@ -64,7 +66,7 @@ export default function Login() {
             autoCapitalize="none"
             keyboardType="email-address"
             placeholder="voce@empresa.com"
-            placeholderTextColor={colors.ink4}
+            placeholderTextColor={cores.ink4}
             style={styles.input}
           />
         </View>
@@ -75,7 +77,7 @@ export default function Login() {
             onChangeText={setSenha}
             secureTextEntry
             placeholder="••••••••"
-            placeholderTextColor={colors.ink4}
+            placeholderTextColor={cores.ink4}
             style={styles.input}
           />
         </View>
@@ -88,7 +90,7 @@ export default function Login() {
           style={({ pressed }) => [styles.button, (pressed || busy) && { opacity: 0.85 }]}
         >
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={cores.onBrand} />
           ) : (
             <Text style={styles.buttonText}>Entrar</Text>
           )}
@@ -112,37 +114,37 @@ export default function Login() {
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   wrap: { flex: 1, padding: space(6), gap: space(4), justifyContent: 'center' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(2) },
-  mark: { width: 44, height: 44, borderRadius: 13, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  markText: { color: '#fff', fontFamily: font.semibold, fontSize: 18 },
-  brand: { fontSize: 18, fontFamily: font.semibold, color: colors.ink },
-  brandSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3 },
-  title: { fontSize: 17, fontFamily: font.semibold, color: colors.ink },
+  mark: { width: 44, height: 44, borderRadius: 13, backgroundColor: cores.brand, alignItems: 'center', justifyContent: 'center' },
+  markText: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 18 },
+  brand: { fontSize: 18, fontFamily: font.semibold, color: cores.ink },
+  brandSub: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3 },
+  title: { fontSize: 17, fontFamily: font.semibold, color: cores.ink },
   field: { gap: space(1.5) },
-  label: { fontSize: 12.5, fontFamily: font.semibold, color: colors.ink2 },
+  label: { fontSize: 12.5, fontFamily: font.semibold, color: cores.ink2 },
   input: {
     fontFamily: font.regular,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: cores.line,
+    backgroundColor: cores.surface,
     borderRadius: radius.sm,
     paddingHorizontal: space(3),
     paddingVertical: space(3),
     fontSize: 15,
-    color: colors.ink,
+    color: cores.ink,
   },
-  error: { color: colors.bad, fontSize: 13, fontFamily: font.medium },
+  error: { color: cores.bad, fontSize: 13, fontFamily: font.medium },
   button: {
-    backgroundColor: colors.brand,
+    backgroundColor: cores.brand,
     borderRadius: radius.sm,
     paddingVertical: space(3.5),
     alignItems: 'center',
     marginTop: space(1),
   },
-  buttonText: { color: '#fff', fontFamily: font.semibold, fontSize: 15 },
+  buttonText: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 15 },
   esqueci: { alignItems: 'center', paddingVertical: space(2) },
-  esqueciText: { color: colors.brandInk, fontFamily: font.semibold, fontSize: 13.5 },
-  demo: { fontFamily: font.regular, textAlign: 'center', fontSize: 12, color: colors.ink3 },
-})
+  esqueciText: { color: cores.brandInk, fontFamily: font.semibold, fontSize: 13.5 },
+  demo: { fontFamily: font.regular, textAlign: 'center', fontSize: 12, color: cores.ink3 },
+}))

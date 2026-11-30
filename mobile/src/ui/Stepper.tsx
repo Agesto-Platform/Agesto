@@ -1,6 +1,6 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native'
+import { View, Text, Pressable } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, radius, space, font } from './theme'
+import { criarEstilos, radius, space, font, useCores } from './theme'
 
 /** Contador de toque fácil (− valor +). Não desce abaixo de `min`. */
 export function Stepper({
@@ -12,6 +12,8 @@ export function Stepper({
   onChange: (v: number) => void
   min?: number
 }) {
+  const styles = useEstilos()
+  const cores = useCores()
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -21,7 +23,7 @@ export function Stepper({
         accessibilityLabel="Diminuir"
         style={({ pressed }) => [styles.btn, (pressed || value <= min) && { opacity: 0.5 }]}
       >
-        <Ionicons name="remove" size={18} color={colors.ink2} />
+        <Ionicons name="remove" size={18} color={cores.ink2} />
       </Pressable>
       <Text style={styles.value}>{value}</Text>
       <Pressable
@@ -30,24 +32,24 @@ export function Stepper({
         accessibilityLabel="Aumentar"
         style={({ pressed }) => [styles.btn, styles.plus, pressed && { opacity: 0.85 }]}
       >
-        <Ionicons name="add" size={18} color="#fff" />
+        <Ionicons name="add" size={18} color={cores.onBrand} />
       </Pressable>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: space(2.5) },
   btn: {
     width: 34,
     height: 34,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: cores.line,
+    backgroundColor: cores.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  plus: { backgroundColor: colors.brand, borderColor: colors.brand },
-  value: { minWidth: 22, textAlign: 'center', fontSize: 16, fontFamily: font.semibold, color: colors.ink },
-})
+  plus: { backgroundColor: cores.brand, borderColor: cores.brand },
+  value: { minWidth: 22, textAlign: 'center', fontSize: 16, fontFamily: font.semibold, color: cores.ink },
+}))

@@ -1,22 +1,24 @@
 import { Tabs } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, font } from '@/ui/theme'
+import { font, useCores } from '@/ui/theme'
 import { useSincronizacaoAutomatica } from '@/sync/useSincronizacaoAutomatica'
 
 // No RN 0.88 a cor da aba pode vir como número ou null; as do tema são texto.
 const corDoIcone = (c: unknown) => (typeof c === 'string' ? c : undefined)
 
 export default function TabsLayout() {
+  const cores = useCores()
   useSincronizacaoAutomatica()
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.ink3,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line2 },
+        tabBarActiveTintColor: cores.brand,
+        tabBarInactiveTintColor: cores.ink3,
+        tabBarStyle: { backgroundColor: cores.surface, borderTopColor: cores.line2 },
         tabBarLabelStyle: { fontSize: 11, fontFamily: font.semibold },
+        sceneStyle: { backgroundColor: cores.bg },
       }}
     >
       <Tabs.Screen
