@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native'
+import { View, Text, TextInput, Pressable, ScrollView } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { db } from '@/db/instance'
 import { MENSAGEM_EM_ENVIO, MENSAGEM_JA_ENVIADO, podeAlterar } from '@/sync/emEnvio'
 import { avisar } from '@/ui/confirmar'
@@ -14,6 +14,8 @@ import type { PendingCliente } from '@/db/types'
 
 /** Cadastro rápido de cliente. Também corrige um ainda não enviado (`?editar=<uuid>`). */
 export default function ClienteNovo() {
+  const styles = useEstilos()
+  const cores = useCores()
   const router = useRouter()
   const params = useLocalSearchParams<{ editar?: string }>()
   // Cliente ainda não enviado que está sendo corrigido; mantém o uuid e o endereço.
@@ -81,7 +83,7 @@ export default function ClienteNovo() {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} accessibilityLabel="Fechar" style={styles.close}>
-          <Ionicons name="close" size={22} color={colors.ink2} />
+          <Ionicons name="close" size={22} color={cores.ink2} />
         </Pressable>
         <Text style={styles.title}>{original ? 'Corrigir cliente' : 'Novo cliente'}</Text>
       </View>
@@ -89,19 +91,19 @@ export default function ClienteNovo() {
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.field}>
           <Text style={styles.label}>Nome *</Text>
-          <TextInput value={nome} onChangeText={setNome} placeholder="Nome do cliente" placeholderTextColor={colors.ink4} style={[styles.input, errors.nome && styles.inputErr]} />
+          <TextInput value={nome} onChangeText={setNome} placeholder="Nome do cliente" placeholderTextColor={cores.ink4} style={[styles.input, errors.nome && styles.inputErr]} />
           {errors.nome && <Text style={styles.err}>{errors.nome}</Text>}
         </View>
 
         <View style={styles.field}>
           <Text style={styles.label}>CPF *</Text>
-          <TextInput value={cpf} onChangeText={(v) => setCpf(maskCpf(v))} keyboardType="number-pad" placeholder="000.000.000-00" placeholderTextColor={colors.ink4} style={[styles.input, errors.cpf && styles.inputErr]} />
+          <TextInput value={cpf} onChangeText={(v) => setCpf(maskCpf(v))} keyboardType="number-pad" placeholder="000.000.000-00" placeholderTextColor={cores.ink4} style={[styles.input, errors.cpf && styles.inputErr]} />
           {errors.cpf && <Text style={styles.err}>{errors.cpf}</Text>}
         </View>
 
         <View style={styles.field}>
           <Text style={styles.label}>Telefone</Text>
-          <TextInput value={telefone} onChangeText={(v) => setTelefone(maskPhone(v))} keyboardType="phone-pad" placeholder="(00) 00000-0000" placeholderTextColor={colors.ink4} style={styles.input} />
+          <TextInput value={telefone} onChangeText={(v) => setTelefone(maskPhone(v))} keyboardType="phone-pad" placeholder="(00) 00000-0000" placeholderTextColor={cores.ink4} style={styles.input} />
         </View>
       </ScrollView>
 
@@ -114,20 +116,20 @@ export default function ClienteNovo() {
   )
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3.5), borderBottomWidth: 1, borderBottomColor: colors.line2, backgroundColor: colors.surface },
+const useEstilos = criarEstilos((cores) => ({
+  safe: { flex: 1, backgroundColor: cores.bg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(3.5), borderBottomWidth: 1, borderBottomColor: cores.line2, backgroundColor: cores.surface },
   close: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontFamily: font.semibold, color: colors.ink },
+  title: { fontSize: 17, fontFamily: font.semibold, color: cores.ink },
 
   body: { padding: space(4), gap: space(4) },
   field: { gap: space(1.5) },
-  label: { fontSize: 12.5, fontFamily: font.semibold, color: colors.ink2 },
-  input: { fontFamily: font.regular, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(3), fontSize: 15, color: colors.ink },
-  inputErr: { borderColor: colors.bad },
-  err: { fontFamily: font.regular, fontSize: 12, color: colors.bad },
+  label: { fontSize: 12.5, fontFamily: font.semibold, color: cores.ink2 },
+  input: { fontFamily: font.regular, borderWidth: 1, borderColor: cores.line, backgroundColor: cores.surface, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(3), fontSize: 15, color: cores.ink },
+  inputErr: { borderColor: cores.bad },
+  err: { fontFamily: font.regular, fontSize: 12, color: cores.bad },
 
-  footer: { padding: space(4), borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.surface },
-  save: { backgroundColor: colors.brand, borderRadius: radius.sm, paddingVertical: space(3.75), alignItems: 'center' },
-  saveText: { color: '#fff', fontSize: 15, fontFamily: font.semibold },
-})
+  footer: { padding: space(4), borderTopWidth: 1, borderTopColor: cores.line, backgroundColor: cores.surface },
+  save: { backgroundColor: cores.brand, borderRadius: radius.sm, paddingVertical: space(3.75), alignItems: 'center' },
+  saveText: { color: cores.onBrand, fontSize: 15, fontFamily: font.semibold },
+}))

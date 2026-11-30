@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native'
 import { Screen } from '@/ui/Screen'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { useAuth } from '@/auth/useAuth'
 import { useSairComAviso } from '@/auth/useSairComAviso'
 import { ApiError } from '@/lib/errors'
@@ -9,6 +9,8 @@ import { validarNovaSenha } from '@/features/conta/validarNovaSenha'
 
 /** Primeiro acesso com senha provisória: o agente cria a própria senha. */
 export default function TrocarSenha() {
+  const styles = useEstilos()
+  const cores = useCores()
   const { trocarSenha } = useAuth()
   const sair = useSairComAviso()
   const [atual, setAtual] = useState('')
@@ -51,7 +53,7 @@ export default function TrocarSenha() {
           disabled={busy}
           style={({ pressed }) => [styles.button, (pressed || busy) && { opacity: 0.85 }]}
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Salvar nova senha</Text>}
+          {busy ? <ActivityIndicator color={cores.onBrand} /> : <Text style={styles.buttonText}>Salvar nova senha</Text>}
         </Pressable>
 
         <Pressable onPress={sair} disabled={busy} style={styles.sair}>
@@ -63,6 +65,7 @@ export default function TrocarSenha() {
 }
 
 function Campo({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const styles = useEstilos()
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -78,32 +81,32 @@ function Campo({ label, value, onChange }: { label: string; value: string; onCha
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   wrap: { flex: 1, padding: space(6), gap: space(4), justifyContent: 'center' },
-  title: { fontSize: 19, fontFamily: font.semibold, color: colors.ink },
-  sub: { fontFamily: font.regular, fontSize: 13.5, color: colors.ink3, marginTop: -space(2) },
+  title: { fontSize: 19, fontFamily: font.semibold, color: cores.ink },
+  sub: { fontFamily: font.regular, fontSize: 13.5, color: cores.ink3, marginTop: -space(2) },
   field: { gap: space(1.5) },
-  label: { fontSize: 12.5, fontFamily: font.semibold, color: colors.ink2 },
+  label: { fontSize: 12.5, fontFamily: font.semibold, color: cores.ink2 },
   input: {
     fontFamily: font.regular,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: cores.line,
+    backgroundColor: cores.surface,
     borderRadius: radius.sm,
     paddingHorizontal: space(3),
     paddingVertical: space(3),
     fontSize: 15,
-    color: colors.ink,
+    color: cores.ink,
   },
-  error: { color: colors.bad, fontSize: 13, fontFamily: font.medium },
+  error: { color: cores.bad, fontSize: 13, fontFamily: font.medium },
   button: {
-    backgroundColor: colors.brand,
+    backgroundColor: cores.brand,
     borderRadius: radius.sm,
     paddingVertical: space(3.5),
     alignItems: 'center',
     marginTop: space(1),
   },
-  buttonText: { color: '#fff', fontFamily: font.semibold, fontSize: 15 },
+  buttonText: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 15 },
   sair: { alignItems: 'center', paddingVertical: space(2) },
-  sairText: { color: colors.ink3, fontFamily: font.semibold, fontSize: 13.5 },
-})
+  sairText: { color: cores.ink3, fontFamily: font.semibold, fontSize: 13.5 },
+}))

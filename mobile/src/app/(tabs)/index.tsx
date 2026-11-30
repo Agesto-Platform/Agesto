@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, ScrollView, Linking, RefreshControl } from 'react-native'
+import { View, Text, Pressable, ScrollView, Linking, RefreshControl } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter, useFocusEffect } from 'expo-router'
 import * as Updates from 'expo-updates'
 import { Screen } from '@/ui/Screen'
 import { JobCard } from '@/ui/JobCard'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { db } from '@/db/instance'
 import { montarRota } from '@/features/rota/montarRota'
 import { sincronizarUmaVez, useAoSincronizar } from '@/sync/automatica'
@@ -22,6 +22,8 @@ function dataHoje(): string {
 }
 
 export default function Inicio() {
+  const styles = useEstilos()
+  const cores = useCores()
   const router = useRouter()
   const [agenda, setAgenda] = useState<AgendaItem[]>([])
   const [pendentes, setPendentes] = useState<LocalAtendimento[]>([])
@@ -114,7 +116,7 @@ export default function Inicio() {
 
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={atualizando} onRefresh={atualizar} tintColor={colors.brand} colors={[colors.brand]} />}
+        refreshControl={<RefreshControl refreshing={atualizando} onRefresh={atualizar} tintColor={cores.brand} colors={[cores.brand]} />}
       >
         <View style={styles.today}>
           <Text style={styles.todayDate}>{dataHoje()}</Text>
@@ -127,7 +129,7 @@ export default function Inicio() {
           accessibilityRole="button"
         >
           <View style={styles.plus}>
-            <Ionicons name="add" size={26} color="#fff" />
+            <Ionicons name="add" size={26} color={cores.onHero} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rt}>Registrar atendimento</Text>
@@ -142,7 +144,7 @@ export default function Inicio() {
             accessibilityRole={apkNovo.urlDownload ? 'link' : undefined}
             style={({ pressed }) => [styles.apk, pressed && { opacity: 0.9 }]}
           >
-            <Ionicons name="download-outline" size={20} color={colors.brandInk} />
+            <Ionicons name="download-outline" size={20} color={cores.brandInk} />
             <View style={{ flex: 1 }}>
               <Text style={styles.apkTitle}>Versão nova do app</Text>
               <Text style={styles.apkText}>
@@ -155,7 +157,7 @@ export default function Inicio() {
 
         {pending > 0 && (
           <View style={styles.pending}>
-            <Ionicons name="cloud-upload-outline" size={16} color={colors.warn} />
+            <Ionicons name="cloud-upload-outline" size={16} color={cores.warn} />
             <Text style={styles.pendingText}>
               {pending} atendimento{pending === 1 ? '' : 's'} pendente{pending === 1 ? '' : 's'} de envio
             </Text>
@@ -169,7 +171,7 @@ export default function Inicio() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.rota, pressed && { opacity: 0.9 }]}
             >
-              <Ionicons name="navigate" size={18} color={colors.brandInk} />
+              <Ionicons name="navigate" size={18} color={cores.brandInk} />
               <Text style={styles.rotaText}>
                 Iniciar rota · {rota.paradas.length} parada{rota.paradas.length === 1 ? '' : 's'}
               </Text>
@@ -209,7 +211,7 @@ export default function Inicio() {
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,37 +219,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(4.5),
     paddingVertical: space(3.5),
     borderBottomWidth: 1,
-    borderBottomColor: colors.line2,
-    backgroundColor: colors.surface,
+    borderBottomColor: cores.line2,
+    backgroundColor: cores.surface,
   },
-  biz: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  bizMark: { color: '#fff', fontFamily: font.semibold, fontSize: 16 },
-  bizName: { fontSize: 15, fontFamily: font.semibold, color: colors.ink },
-  bizSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3, marginTop: 1 },
+  biz: { width: 36, height: 36, borderRadius: 10, backgroundColor: cores.brand, alignItems: 'center', justifyContent: 'center' },
+  bizMark: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 16 },
+  bizName: { fontSize: 15, fontFamily: font.semibold, color: cores.ink },
+  bizSub: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3, marginTop: 1 },
 
   body: { padding: space(4), gap: space(4) },
-  register: { backgroundColor: colors.brand, borderRadius: radius.card, padding: space(4.5), flexDirection: 'row', alignItems: 'center', gap: space(4) },
-  plus: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  rt: { color: '#fff', fontSize: 17, fontFamily: font.semibold },
-  rs: { fontFamily: font.regular, color: 'rgba(255,255,255,0.82)', fontSize: 13, marginTop: 3 },
+  register: { backgroundColor: cores.hero, borderRadius: radius.card, padding: space(4.5), flexDirection: 'row', alignItems: 'center', gap: space(4) },
+  plus: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: cores.heroControl, alignItems: 'center', justifyContent: 'center' },
+  rt: { color: cores.onHero, fontSize: 17, fontFamily: font.semibold },
+  rs: { fontFamily: font.regular, color: cores.onHeroSoft, fontSize: 13, marginTop: 3 },
 
-  apk: { flexDirection: 'row', alignItems: 'center', gap: space(3), backgroundColor: colors.brandSoft, borderRadius: radius.sm, padding: space(3.5) },
-  apkTitle: { fontSize: 14, fontFamily: font.semibold, color: colors.brandInk },
-  apkText: { fontFamily: font.regular, fontSize: 12.5, color: colors.brandInk, marginTop: 2 },
+  apk: { flexDirection: 'row', alignItems: 'center', gap: space(3), backgroundColor: cores.brandSoft, borderRadius: radius.sm, padding: space(3.5) },
+  apkTitle: { fontSize: 14, fontFamily: font.semibold, color: cores.brandInk },
+  apkText: { fontFamily: font.regular, fontSize: 12.5, color: cores.brandInk, marginTop: 2 },
 
-  pending: { flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: colors.warnSoft, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2.5) },
-  pendingText: { fontSize: 12.5, color: colors.warn, fontFamily: font.semibold },
+  pending: { flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: cores.warnSoft, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2.5) },
+  pendingText: { fontSize: 12.5, color: cores.warn, fontFamily: font.semibold },
 
   today: { gap: 2, paddingHorizontal: space(1) },
-  todayDate: { fontSize: 22, fontFamily: font.semibold, color: colors.ink, letterSpacing: -0.3 },
-  todayCount: { fontFamily: font.regular, fontSize: 13, color: colors.ink3 },
+  todayDate: { fontSize: 22, fontFamily: font.semibold, color: cores.ink, letterSpacing: -0.3 },
+  todayCount: { fontFamily: font.regular, fontSize: 13, color: cores.ink3 },
 
-  rota: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: colors.brandSoft, borderRadius: radius.sm, paddingVertical: space(3.25) },
-  rotaText: { fontSize: 15, fontFamily: font.semibold, color: colors.brandInk },
-  rotaHint: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3, paddingHorizontal: space(1) },
+  rota: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), backgroundColor: cores.brandSoft, borderRadius: radius.sm, paddingVertical: space(3.25) },
+  rotaText: { fontSize: 15, fontFamily: font.semibold, color: cores.brandInk },
+  rotaHint: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3, paddingHorizontal: space(1) },
 
   section: { gap: space(2.5) },
-  lista: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, overflow: 'hidden' },
-  label: { fontSize: 12, fontFamily: font.semibold, letterSpacing: 1, textTransform: 'uppercase', color: colors.ink3, paddingHorizontal: space(1) },
-  empty: { fontFamily: font.regular, fontSize: 13, color: colors.ink3, paddingHorizontal: space(1) },
-})
+  lista: { backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.line, borderRadius: radius.card, overflow: 'hidden' },
+  label: { fontSize: 12, fontFamily: font.semibold, letterSpacing: 1, textTransform: 'uppercase', color: cores.ink3, paddingHorizontal: space(1) },
+  empty: { fontFamily: font.regular, fontSize: 13, color: cores.ink3, paddingHorizontal: space(1) },
+}))
