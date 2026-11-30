@@ -29,7 +29,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         if (!Habilitado)
             return;
 
-        _container = new PostgreSqlBuilder().WithImage("postgres:17").Build();
+        _container = new PostgreSqlBuilder("postgres:17").Build();
         await _container.StartAsync();
 
         // Papéis do Supabase e o agesto_api (deploy/api-role.sql): as migrations
