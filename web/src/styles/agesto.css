@@ -116,7 +116,8 @@
   .sb-item[aria-current="page"] { background: var(--selected); color: var(--ink); font-weight: 600; }
   .sb-item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
   .sb-item[aria-current="page"] .i { color: var(--accent); }
-  .sb-item .badge { margin-left: auto; height: 20px; padding: 0 7px; font-size: 11px; transition: opacity 160ms; }
+  /* selo compacto e puxado para a borda, para "Parametrização" caber inteira ao lado dele */
+  .sb-item .badge { margin-left: auto; margin-right: -4px; height: 20px; padding: 0 5px; font-size: 10.5px; transition: opacity 160ms; }
   .sb-group { margin-top: 8px; }
   .sb-group-head {
     position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 10px;
@@ -192,8 +193,9 @@
     border-bottom: 1px solid var(--line);
   }
   .icon-btn.menu-btn { display: none; }
-  .crumbs { display: flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
-  .crumbs b { color: var(--ink); font-weight: 600; }
+  .crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+  /* no celular a trilha cede espaço aos botões: corta com reticências */
+  .crumbs b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; }
   .search {
     display: flex; align-items: center; gap: 8px;
     width: min(320px, 34%); height: 32px; margin-left: 12px; padding: 0 6px 0 10px;
@@ -211,7 +213,7 @@
   .help-link:hover { color: var(--ink); }
 
   .icon-btn {
-    position: relative; display: grid; place-items: center;
+    position: relative; display: grid; place-items: center; flex: none;
     width: 32px; height: 32px; border-radius: var(--radius-ctl);
     background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
     transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out);
@@ -220,7 +222,7 @@
   .icon-btn:active { transform: scale(0.96); }
   .icon-btn[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
   .icon-btn .dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
-  .icon-btn .badge { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+  .icon-btn .badge { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
 
   /* sino: pendentes de hoje e atrasados */
   .avisos-wrap { position: relative; }
@@ -676,7 +678,7 @@
   }
   @media (max-width: 720px) {
     .g-2, .g-3 { grid-template-columns: minmax(0, 1fr); }
-    .search { display: none; }
+    .topbar .search { display: none; } /* só a busca do topo; as das listas continuam */
     .page { padding: 18px 16px 110px; }
     .page-title { font-size: 20px; }
     .kpi-value { font-size: 32px; }

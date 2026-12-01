@@ -17,7 +17,7 @@ import {
 import { useDashboard } from '../../lib/queries'
 import { periodRange } from '../../lib/period'
 import { ApiError } from '../../lib/api'
-import { MES_LONGO } from '../../lib/format'
+import { MES_LONGO, diasAteAcabar } from '../../lib/format'
 import type { DashboardResponse } from '../../types/api'
 import { metaServico } from './servicos'
 import './relatorios.css'
@@ -157,7 +157,7 @@ export function RelatoriosPage() {
     if (rup)
       return (
         <Badge tone="neg" icon="alert">
-          Acaba em ~{Math.round(rup.diasAteRuptura)} dias
+          Acaba em {diasAteAcabar(rup.diasAteRuptura)}
         </Badge>
       )
     const par = parado.get(id)

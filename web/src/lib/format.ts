@@ -55,3 +55,13 @@ export function iniciais(nome: string): string {
     .join('')
     .toUpperCase()
 }
+
+/**
+ * Previsão de fim do estoque por extenso ("cerca de 5 dias"). Sem o til de
+ * "~5": na Geist ele fica baixo e parece um sinal de menos (KAN-42).
+ */
+export function diasAteAcabar(dias: number): string {
+  const n = Math.round(dias)
+  if (n < 1) return 'menos de 1 dia'
+  return n === 1 ? 'cerca de 1 dia' : `cerca de ${n} dias`
+}
