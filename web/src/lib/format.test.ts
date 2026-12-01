@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dataCurta, paraData } from './format'
+import { dataCurta, diasAteAcabar, paraData } from './format'
 
 // J-02: a receita por dia chega como dia puro ("2026-11-09"). Ler como UTC jogava
 // o ponto para o dia anterior no Brasil.
@@ -18,5 +18,13 @@ describe('paraData', () => {
 
   it('dataCurta de um dia puro mostra o próprio dia', () => {
     expect(dataCurta('2026-11-09')).toBe('09 nov.')
+  })
+})
+
+describe('diasAteAcabar', () => {
+  it('escreve a previsão por extenso, sem o til', () => {
+    expect(diasAteAcabar(5.2)).toBe('cerca de 5 dias')
+    expect(diasAteAcabar(1.3)).toBe('cerca de 1 dia')
+    expect(diasAteAcabar(0.4)).toBe('menos de 1 dia')
   })
 })

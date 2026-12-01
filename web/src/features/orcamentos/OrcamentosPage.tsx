@@ -187,7 +187,7 @@ export function OrcamentosPage() {
 
       <div className="split-view">
         <Card>
-          <div style={{ padding: '12px 12px 0' }}>
+          <div className="toolbar" style={{ padding: '12px 12px 0' }}>
             <SearchBox value={busca} onChange={setBusca} placeholder="Buscar pelo cliente…" label="Buscar orçamentos" />
           </div>
           <div className="q-list" role="list">

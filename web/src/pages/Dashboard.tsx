@@ -25,7 +25,7 @@ import { useAgenda, useDashboard } from '../lib/queries'
 import { useUltimosAtendimentos } from '../features/atendimentos/queries'
 import { StatusAtendimentoPill } from '../features/atendimentos/status'
 import { ApiError } from '../lib/api'
-import { dataCurta, hojeExtenso, hora, iniciais, mesNome, paraData, MES_LONGO, SEMANA_CURTA } from '../lib/format'
+import { dataCurta, diasAteAcabar, hojeExtenso, hora, iniciais, mesNome, paraData, MES_LONGO, SEMANA_CURTA } from '../lib/format'
 import type { Atendimento } from '../types/api'
 
 const COBRANCA: Record<string, string> = { PorHora: 'Por hora', Empreitada: 'Empreitada' }
@@ -255,7 +255,7 @@ export function Dashboard() {
                   key={p.produtoId}
                   tone="neg"
                   icon="alert"
-                  title={`${p.nome} acaba em ~${Math.round(p.diasAteRuptura)} dias`}
+                  title={`${p.nome} acaba em ${diasAteAcabar(p.diasAteRuptura)}`}
                   subtitle={`${p.quantidadeEstoque} em estoque · consumo de ${p.consumoDiarioMedio.toLocaleString('pt-BR')} por dia`}
                 />
               ))}

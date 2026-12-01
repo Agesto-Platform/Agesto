@@ -19,7 +19,7 @@ import { Icon } from '../../components/Icon'
 import { ApiError } from '../../lib/api'
 import { useDebounced } from '../../lib/paginacao'
 import { useDashboard } from '../../lib/queries'
-import { MES_LONGO } from '../../lib/format'
+import { MES_LONGO, diasAteAcabar } from '../../lib/format'
 import { useConfiguracao, useUpdateConfiguracao } from '../parametrizacao/queries'
 import type { Produto, ProdutoInput } from '../../types/api'
 import './produtos.css'
@@ -151,7 +151,7 @@ export function ProdutosPage() {
     if (rup)
       return (
         <Badge tone="neg" icon="alert">
-          ~{Math.round(rup.diasAteRuptura)} dias
+          {diasAteAcabar(rup.diasAteRuptura)}
         </Badge>
       )
     if (parados.some((r) => r.produtoId === p.id))
@@ -193,7 +193,7 @@ export function ProdutosPage() {
               key={`r${r.produtoId}`}
               tone="neg"
               icon="alert"
-              title={`${r.nome} acaba em ~${Math.round(r.diasAteRuptura)} dias`}
+              title={`${r.nome} acaba em ${diasAteAcabar(r.diasAteRuptura)}`}
               subtitle={`${r.quantidadeEstoque} em estoque · consumo médio de ${num(r.consumoDiarioMedio)} por dia`}
             />
           ))}

@@ -87,7 +87,7 @@
 | 10/11 | Conta no provedor de email por API e chave no Render | I4, L1 | Feito (12/11): conta no Brevo (DEC-54) e variáveis `Email__*` no Render; o passo a passo está em `deploy/README.md`, seção 11 |
 | 17/11 | Fechar o design system | D13 | A fazer |
 | 05/12 | Cópia da chave de assinatura do APK guardada fora do repositório e do Expo | B1 | A fazer |
-| 12/12 | Redesign do web (DEC-51): em `main` desde 25/10; falta o acabamento final | L6 | Em andamento. Update 17/11/2026: the Azul petróleo palette on the web (PR #201) and the app redesign with the Petróleo palette and the Geist font (PR #202) were merged straight into `main` and reached `develop` through PR #213 |
+| 12/12 | Redesign do web (DEC-51): em `main` desde 25/10; falta o acabamento final | L6 | Em revisão (KAN-42): revisão das telas no claro e no escuro, no desktop e no celular, com as correções no PR do acabamento. Update 17/11/2026: the Azul petróleo palette on the web (PR #201) and the app redesign with the Petróleo palette and the Geist font (PR #202) were merged straight into `main` and reached `develop` through PR #213 |
 | 12/12 | Supabase Pro antes do lançamento (DEC-49) | L2 | A fazer. Conferido em 13/11: organização no plano Free, que não tem backup diário; banco com 12 MB |
 | 12/12 | APK de produção no link de download e última promoção para a `main` | L3 | A fazer |
 
