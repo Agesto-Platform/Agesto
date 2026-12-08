@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AppShell } from './layout/AppShell'
+import { AvisoNovaVersao } from './layout/AvisoNovaVersao'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { Login } from './pages/Login'
 import { Dashboard } from './pages/Dashboard'
@@ -39,6 +40,16 @@ const AdminEquipePage = lazy(() => import('./admin/AdminEquipePage').then((m) =>
 const AdminSuportePage = lazy(() => import('./admin/AdminSuportePage').then((m) => ({ default: m.AdminSuportePage })))
 
 export default function App() {
+  return (
+    <>
+      <Rotas />
+      {/* Em todas as telas, inclusive login e manual. */}
+      <AvisoNovaVersao />
+    </>
+  )
+}
+
+function Rotas() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
