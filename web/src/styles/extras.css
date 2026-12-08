@@ -56,6 +56,21 @@
   }
   @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
+  /* nova versão publicada: fica até recarregar ou fechar */
+  .aviso-versao {
+    position: fixed; left: 50%; bottom: 20px; z-index: 85; translate: -50% 0;
+    display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 14px; border-radius: 10px;
+    background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 500;
+    box-shadow: 0 8px 24px -6px rgb(var(--shadow-color) / 0.4);
+  }
+  .aviso-versao span { flex: 1; }
+  .aviso-versao .icon-btn.aviso-versao-fechar { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: inherit; opacity: 0.7; }
+  .aviso-versao .icon-btn.aviso-versao-fechar:hover { opacity: 1; }
+  @media (max-width: 560px) { .aviso-versao { left: 16px; right: 16px; bottom: 16px; translate: none; max-width: none; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .aviso-versao { animation: toast-in 260ms var(--ease-out) both; }
+  }
+
   /* campos: obrigatório, erro e prefixo (R$) */
   .field .req { color: var(--neg-ink); }
   .field-err { font-size: 12px; color: var(--neg-ink); }
