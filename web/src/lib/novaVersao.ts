@@ -7,7 +7,10 @@ import { useEffect, useState } from 'react'
  * publicado: se os nomes mudaram, saiu uma versão nova.
  */
 
-const INTERVALO_MS = 5 * 60 * 1000
+const INTERVALO_MS = 2 * 60 * 1000
+
+/** Não confere de novo antes disso (foco e rede voltando em sequência). */
+const INTERVALO_MINIMO_MS = 15 * 1000
 
 /**
  * `true` quando o erro é o arquivo de uma tela que não carregou: rede caiu ou
@@ -38,7 +41,7 @@ export function assetsDoHtml(html: string): string {
 
 /**
  * `true` quando há uma versão publicada diferente da que está aberta.
- * Confere a cada 5 minutos e quando a aba volta a ficar visível. Em dev o
+ * Confere a cada 2 minutos e quando a aba ou a janela volta ao foco ou a rede volta. Em dev o
  * index.html não tem /assets/, então não confere nada.
  */
 export function useNovaVersao(intervaloMs = INTERVALO_MS): boolean {
@@ -49,6 +52,7 @@ export function useNovaVersao(intervaloMs = INTERVALO_MS): boolean {
     if (!atual) return
 
     let parar = false
+    let ultima = 0
     const avisar = () => {
       parar = true
       setDisponivel(true)
@@ -56,6 +60,9 @@ export function useNovaVersao(intervaloMs = INTERVALO_MS): boolean {
 
     async function verificar() {
       if (parar || document.visibilityState === 'hidden') return
+      const agora = Date.now()
+      if (agora - ultima < Math.min(INTERVALO_MINIMO_MS, intervaloMs)) return
+      ultima = agora
       try {
         const resposta = await fetch('/', { cache: 'no-store', headers: { Accept: 'text/html' } })
         if (!resposta.ok) return
@@ -74,11 +81,15 @@ export function useNovaVersao(intervaloMs = INTERVALO_MS): boolean {
 
     const timer = setInterval(() => void verificar(), intervaloMs)
     document.addEventListener('visibilitychange', aoVoltar)
+    window.addEventListener('focus', aoVoltar)
+    window.addEventListener('online', aoVoltar)
     window.addEventListener('vite:preloadError', aoFalharCarga)
     return () => {
       parar = true
       clearInterval(timer)
       document.removeEventListener('visibilitychange', aoVoltar)
+      window.removeEventListener('focus', aoVoltar)
+      window.removeEventListener('online', aoVoltar)
       window.removeEventListener('vite:preloadError', aoFalharCarga)
     }
   }, [intervaloMs])
