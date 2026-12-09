@@ -207,12 +207,17 @@ public sealed class AuthService : IAuthService
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    // Termos:Versao vazia = ainda não há termos publicados; ninguém precisa aceitar.
-    private string? VersaoDosTermos()
+    public async Task EncerrarSessoesAsync(long usuarioId, CancellationToken cancellationToken)
     {
-        var versao = _configuration["Termos:Versao"];
-        return string.IsNullOrWhiteSpace(versao) ? null : versao.Trim();
+        var usuario = await _dbContext.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId, cancellationToken);
+        if (usuario is null) return;
+        usuario.VersaoSessao++;
+        usuario.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    // Termos:Versao vazia = ainda não há termos publicados; ninguém precisa aceitar.
+    private string? VersaoDosTermos() => TermosAceitos.VersaoVigente(_configuration);
 
     internal static string NormalizeEmail(string email)
         => email.Trim().ToLowerInvariant();

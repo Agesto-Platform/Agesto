@@ -271,8 +271,14 @@ public sealed class SyncService : ISyncService
         var servicoIdPorUuid = new Dictionary<Guid, long>();
 
         // Importa clientes novos
-        foreach (var clienteRequest in request.Clientes)
+        foreach (var clienteRequest in request.Clientes ?? [])
         {
+            // MOB-03: o registro inválido é recusado sozinho; os demais da leva seguem.
+            if (ValidacaoDeRegistro.PrimeiroErro(clienteRequest) is { } erroCliente)
+            {
+                Recusar(clienteRequest?.Uuid, $"Cliente '{clienteRequest?.Nome}'", erroCliente);
+                continue;
+            }
             try
             {
                 if (clienteRequest.Uuid is { } clienteUuid)
@@ -332,8 +338,13 @@ public sealed class SyncService : ISyncService
         }
 
         // Importa servicos criados no app (DEC-36), antes dos atendimentos que os usam.
-        foreach (var servicoRequest in request.Servicos)
+        foreach (var servicoRequest in request.Servicos ?? [])
         {
+            if (ValidacaoDeRegistro.PrimeiroErro(servicoRequest) is { } erroServico)
+            {
+                Recusar(servicoRequest?.Uuid, $"Serviço '{servicoRequest?.Descricao}'", erroServico);
+                continue;
+            }
             var descricao = servicoRequest.Descricao.Trim();
             var rotuloServico = $"Serviço '{descricao}'";
             try
@@ -419,9 +430,20 @@ public sealed class SyncService : ISyncService
         // Importa atendimentos offline. Cada atendimento e tudo-ou-nada: valida
         // cliente, itens e estoque antes de gravar; qualquer falha rejeita o
         // atendimento inteiro, que continua pendente no device para correcao.
-        foreach (var atendimentoRequest in request.Atendimentos)
+        foreach (var atendimentoRequest in request.Atendimentos ?? [])
         {
+            if (ValidacaoDeRegistro.PrimeiroErro(atendimentoRequest) is { } erroAtendimento)
+            {
+                Recusar(atendimentoRequest?.Uuid, $"Atendimento '{atendimentoRequest?.Uuid}'", erroAtendimento);
+                continue;
+            }
             var rotulo = $"Atendimento '{atendimentoRequest.Uuid}'";
+            // API-04: sem identificador, o reenvio seria tomado por duplicata e o registro se perderia.
+            if (atendimentoRequest.Uuid == Guid.Empty)
+            {
+                Recusar(null, rotulo, "identificador inválido.");
+                continue;
+            }
             await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -539,8 +561,13 @@ public sealed class SyncService : ISyncService
         // Conclui no app atendimentos que ja existem no servidor (agendados pelo Dono
         // ou sincronizados antes): troca o status e acrescenta itens. Tambem e
         // tudo-ou-nada, e o reenvio e reconhecido pelos uuids dos itens.
-        foreach (var conclusao in request.Conclusoes)
+        foreach (var conclusao in request.Conclusoes ?? [])
         {
+            if (ValidacaoDeRegistro.PrimeiroErro(conclusao) is { } erroConclusao)
+            {
+                Recusar(conclusao?.Uuid, $"Atendimento '{conclusao?.Uuid}'", erroConclusao);
+                continue;
+            }
             var rotulo = $"Atendimento '{conclusao.Uuid}'";
             await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
             try
