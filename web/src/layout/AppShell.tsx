@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { AgentPanel } from './AgentPanel'
 import { Mascote, type MascoteApi } from '../components/Mascote'
+import { BarreiraDaRota } from './ErroDeTela'
 import { pegarTransicao, posicionarOverlay, runEntrada, entradaReduzida } from './entrada'
 import { agenteAbreNa, lerEscolhaAgente, salvarEscolhaAgente } from './agente'
 import { saudacao, useConta } from './useConta'
@@ -126,9 +127,11 @@ export function AppShell() {
             <div className="page">
               <AvisoAssinatura />
               <div id="page">
-                <Suspense fallback={null}>
-                  <Outlet context={{ period, setPeriod, entradaPronta } satisfies ShellContext} />
-                </Suspense>
+                <BarreiraDaRota>
+                  <Suspense fallback={null}>
+                    <Outlet context={{ period, setPeriod, entradaPronta } satisfies ShellContext} />
+                  </Suspense>
+                </BarreiraDaRota>
               </div>
             </div>
           </div>

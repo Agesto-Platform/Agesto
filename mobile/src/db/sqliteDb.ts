@@ -15,6 +15,10 @@ const ESQUEMA = `
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
 
+// Tabelas do esquema, na ordem em que aparecem. O reset() apaga todas: assim uma
+// tabela nova não fica com dados da conta anterior depois do "Sair".
+export const TABELAS = [...ESQUEMA.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((m) => m[1])
+
 type Row = { json: string }
 type AtRow = { json: string; syncedAt: string | null }
 
@@ -199,7 +203,7 @@ export function createSqliteDb(): LocalDb {
 
     async reset() {
       const d = await conn()
-      await d.execAsync(`DELETE FROM clientes; DELETE FROM produtos; DELETE FROM servicos; DELETE FROM agenda; DELETE FROM pending_clientes; DELETE FROM pending_servicos; DELETE FROM atendimentos; DELETE FROM meta;`)
+      await d.execAsync(TABELAS.map((t) => `DELETE FROM ${t};`).join(' '))
     },
   }
 }
