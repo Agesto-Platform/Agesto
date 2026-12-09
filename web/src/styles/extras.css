@@ -70,9 +70,14 @@
   .aviso-versao .icon-btn.aviso-versao-fechar { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: inherit; opacity: 0.7; }
   .aviso-versao .icon-btn.aviso-versao-fechar:hover { opacity: 1; }
   @media (max-width: 560px) { .aviso-versao { left: 16px; right: 16px; bottom: 16px; translate: none; max-width: none; } }
+  .aviso-versao-giro { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
   @media (prefers-reduced-motion: no-preference) {
-    .aviso-versao { animation: toast-in 260ms var(--ease-out) both; }
+    .aviso-versao { animation: toast-in 200ms var(--ease-out) both; }
+    .aviso-versao[data-saindo] { animation: toast-out 160ms var(--ease-out) both; pointer-events: none; }
+    .aviso-versao-giro { animation: aviso-giro 700ms linear infinite; }
   }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+  @keyframes aviso-giro { to { transform: rotate(1turn); } }
 
   /* campos: obrigatório, erro e prefixo (R$) */
   .field .req { color: var(--neg-ink); }
