@@ -48,7 +48,11 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// PERF-01: teto no pool de conexões, abaixo do limite do pooler do Supabase.
+// Database__MaxPoolSize muda o teto; "Maximum Pool Size" na connection string vence.
+var connectionString = ConexaoBanco.LimitarPool(
+    builder.Configuration.GetConnectionString("DefaultConnection"),
+    builder.Configuration.GetValue("Database:MaxPoolSize", ConexaoBanco.MaxPoolSizePadrao));
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 

@@ -5,6 +5,7 @@ import { saveSugeridos } from '@/lib/sugeridos'
 import { agendarAvisosDoDia } from '@/lib/avisosDoDia'
 import { ApiError } from '@/lib/errors'
 import { iniciarEnvio, terminarEnvio } from './emEnvio'
+import { uuid } from '@/lib/uuid'
 import type { LocalAtendimento, LocalDb } from '@/db/types'
 import type {
   AgendaItem,
@@ -146,13 +147,38 @@ export interface DescargaResult {
 }
 
 /**
+ * O servidor recusa conclusão com item sem uuid ("Item sem identificador."). Versões
+ * anteriores do app apagavam esse uuid ao religar um serviço criado offline (MOB-02),
+ * e a conclusão ficava recusada para sempre. Repõe um uuid novo e grava antes do
+ * envio, para o reenvio usar sempre o mesmo.
+ */
+async function reporUuidsDosItens(database: LocalDb, pendentes: LocalAtendimento[]): Promise<LocalAtendimento[]> {
+  const resultado: LocalAtendimento[] = []
+  for (const a of pendentes) {
+    const semUuid = (i: { uuid?: string }) => !i.uuid
+    if (!a.existente || (!a.itensProduto.some(semUuid) && !a.itensServico.some(semUuid))) {
+      resultado.push(a)
+      continue
+    }
+    const reparado: LocalAtendimento = {
+      ...a,
+      itensProduto: a.itensProduto.map((i) => (i.uuid ? i : { ...i, uuid: uuid() })),
+      itensServico: a.itensServico.map((i) => (i.uuid ? i : { ...i, uuid: uuid() })),
+    }
+    await database.addAtendimento(reparado)
+    resultado.push(reparado)
+  }
+  return resultado
+}
+
+/**
  * Descarga: empurra clientes, serviços e atendimentos criados offline e marca
  * como sincronizados só os que o servidor aceitou; os rejeitados seguem pendentes.
  */
 export async function descarga(database: LocalDb = db): Promise<DescargaResult> {
   const clientesPend = (await database.getPendingClientes()).filter((c) => c.syncedAt === null)
   const servicosPend = (await database.getPendingServicos()).filter((s) => s.syncedAt === null)
-  const atendPend = await database.getPendingAtendimentos()
+  const atendPend = await reporUuidsDosItens(database, await database.getPendingAtendimentos())
 
   if (clientesPend.length === 0 && servicosPend.length === 0 && atendPend.length === 0) {
     await database.setMeta(RECUSAS, '{}')

@@ -357,6 +357,61 @@ describe('sync.carga (mock)', () => {
     post.mockRestore()
   })
 
+  // MOB-02: a conclusão recusada na mesma leva que aceitou o serviço novo não pode perder o uuid do item.
+  it('religar o serviço offline mantém o uuid e o preço do item da conclusão', async () => {
+    const mem = createMemoryDb()
+    await mem.addServico({
+      uuid: 's-novo', descricao: 'Limpeza de dreno', tipoCobranca: 'Empreitada',
+      valorHora: null, valorEmpreitada: 120, syncedAt: null,
+    })
+    await mem.addAtendimento({
+      uuid: 'at-201', clienteId: 1, status: 'Concluido', dataRegistro: '2026-10-17', dataAgendada: null,
+      itensProduto: [], existente: true, syncedAt: null,
+      itensServico: [{ uuid: 'item-1', servicoId: null, servicoUuid: 's-novo', precoUnitario: 150, quantidade: 1 }],
+    })
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+      clientesImportados: 0, servicosImportados: 1, atendimentosImportados: 0, conclusoesImportadas: 0,
+      clientesSincronizados: [], servicosSincronizados: ['s-novo'], servicosMapeados: [{ uuid: 's-novo', id: 55 }],
+      atendimentosSincronizados: [], erros: ["Conclusão 'at-201': Estoque insuficiente."],
+      recusas: [{ uuid: 'at-201', motivo: 'Estoque insuficiente.' }],
+      sincronizadoEm: '2026-10-17T12:00:00Z',
+    })
+
+    await descarga(mem)
+
+    const [pendente] = await mem.getPendingAtendimentos()
+    expect(pendente.itensServico).toEqual([
+      { uuid: 'item-1', servicoId: 55, servicoUuid: null, precoUnitario: 150, quantidade: 1 },
+    ])
+    post.mockRestore()
+  })
+
+  it('conclusão que já perdeu o uuid do item ganha um novo e reenvia sempre o mesmo', async () => {
+    const mem = createMemoryDb()
+    await mem.addAtendimento({
+      uuid: 'at-202', clienteId: 1, status: 'Concluido', dataRegistro: '2026-10-17', dataAgendada: null,
+      itensProduto: [{ uuid: 'p-1', produtoId: 1, quantidade: 1 }], existente: true, syncedAt: null,
+      itensServico: [{ servicoId: 55, servicoUuid: null, quantidade: 1 }],
+    })
+    const recusa = {
+      clientesImportados: 0, servicosImportados: 0, atendimentosImportados: 0, conclusoesImportadas: 0,
+      clientesSincronizados: [], servicosSincronizados: [], atendimentosSincronizados: [],
+      erros: ["Conclusão 'at-202': Estoque insuficiente."], recusas: [{ uuid: 'at-202', motivo: 'Estoque insuficiente.' }],
+      sincronizadoEm: '2026-10-17T12:00:00Z',
+    }
+    const post = jest.spyOn(api, 'post').mockResolvedValueOnce(recusa).mockResolvedValueOnce(recusa)
+
+    await descarga(mem)
+    await descarga(mem)
+
+    const primeiro = (post.mock.calls[0][1] as SyncDescargaRequest).conclusoes![0]
+    const segundo = (post.mock.calls[1][1] as SyncDescargaRequest).conclusoes![0]
+    expect(primeiro.itensServico[0].uuid).toEqual(expect.any(String))
+    expect(primeiro.itensProduto[0].uuid).toBe('p-1')
+    expect(segundo.itensServico[0].uuid).toBe(primeiro.itensServico[0].uuid)
+    post.mockRestore()
+  })
+
   it('serviço rejeitado pelo servidor segue pendente', async () => {
     const mem = createMemoryDb()
     await mem.addServico({

@@ -192,6 +192,8 @@ public sealed class AtendimentoService : IAtendimentoService
 
     public async Task<AtendimentoResponse> UpdateAsync(long empresaId, long id, AtendimentoUpdateRequest request, CancellationToken cancellationToken)
     {
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, id, cancellationToken);
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
@@ -219,6 +221,7 @@ public sealed class AtendimentoService : IAtendimentoService
         atendimento.UpdatedAt = DateTime.UtcNow;
 
         await _atendimentoRepository.SaveChangesAsync(cancellationToken);
+        await trava.ConfirmarAsync(cancellationToken);
 
         var cliente = await _clienteRepository.GetByIdAsync(empresaId, atendimento.ClienteId, false, cancellationToken);
         return MapResponse(atendimento, null, cliente);
@@ -226,6 +229,8 @@ public sealed class AtendimentoService : IAtendimentoService
 
     public async Task DeleteAsync(long empresaId, long id, CancellationToken cancellationToken)
     {
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, id, cancellationToken);
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
@@ -246,6 +251,7 @@ public sealed class AtendimentoService : IAtendimentoService
         atendimento.DeletedAt = now;
 
         await _atendimentoRepository.SaveChangesAsync(cancellationToken);
+        await trava.ConfirmarAsync(cancellationToken);
     }
 
     // Descrição curta do atendimento: o primeiro serviço, senão o primeiro produto.

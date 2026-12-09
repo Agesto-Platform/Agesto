@@ -199,6 +199,19 @@ public sealed class AtendimentoRepository : IAtendimentoRepository
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<TravaAtendimento> TravarParaAlteracaoAsync(long empresaId, long id, CancellationToken cancellationToken)
+    {
+        var banco = _dbContext.Database;
+        if (!banco.IsRelational()) return TravaAtendimento.Nenhuma;
+
+        // Dentro da transação de quem chamou, só segura a linha; quem chamou confirma.
+        var transacao = banco.CurrentTransaction is null
+            ? await banco.BeginTransactionAsync(cancellationToken)
+            : null;
+        await TravaAtendimento.TravarLinhaAsync(_dbContext, empresaId, id, cancellationToken);
+        return transacao is null ? TravaAtendimento.Nenhuma : new TravaAtendimento(transacao);
+    }
+
     public async Task AddAsync(Atendimento atendimento, CancellationToken cancellationToken)
     {
         await _dbContext.Atendimentos.AddAsync(atendimento, cancellationToken);

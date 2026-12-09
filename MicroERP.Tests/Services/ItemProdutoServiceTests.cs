@@ -1,3 +1,4 @@
+using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
 using MicroERP.Api.Models;
 using MicroERP.Api.Repositories.Interfaces;
@@ -18,6 +19,9 @@ public sealed class ItemProdutoServiceTests
 
     public ItemProdutoServiceTests()
     {
+        _atendimentoRepoMock
+            .Setup(r => r.TravarParaAlteracaoAsync(It.IsAny<long>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TravaAtendimento.Nenhuma);
         _service = new ItemProdutoService(
             _itemProdutoRepoMock.Object,
             _atendimentoRepoMock.Object,
