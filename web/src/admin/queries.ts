@@ -14,6 +14,7 @@ import type {
   UsuarioAdminCriarInput,
 } from './types'
 import type { Assinatura, StatusTicket, Ticket } from '../types/api'
+import { useMutacaoUnica } from '../lib/mutacaoUnica'
 
 /** Tudo da área de superadmin fica sob ['admin', ...] no cache. */
 const K = {
@@ -63,7 +64,7 @@ export function useTicketAdmin(id: number | null) {
 
 export function useResponderTicket() {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: ({ id, mensagem, status }: { id: number; mensagem: string; status?: StatusTicket }) =>
       adminApi.post<Ticket>(`/api/admin/suporte/${id}/respostas`, { mensagem, status }),
     onSuccess: invalidar,
@@ -91,7 +92,7 @@ function useInvalidarAdmin() {
 
 export function useCriarEmpresa() {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: EmpresaAdminCriarInput) =>
       adminApi.post<EmpresaAdminCriada>('/api/admin/empresas', { ...input, documento: input.documento.trim() || null }),
     onSuccess: invalidar,
@@ -117,7 +118,7 @@ export function useDesbloquearEmpresa(id: number) {
 /** Assinatura (DEC-58): registra um pagamento combinado no contato. */
 export function useRegistrarPagamento(id: number) {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: PagamentoAssinaturaInput) => adminApi.post<Assinatura>(`/api/admin/empresas/${id}/pagamentos`, input),
     onSuccess: invalidar,
   })
@@ -153,7 +154,7 @@ export function useAtivoUsuarioAdmin(empresaId: number) {
 /** Acesso novo numa empresa: a pessoa recebe o convite por email (DEC-55). */
 export function useCriarUsuarioAdmin(empresaId: number) {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: UsuarioAdminCriarInput) =>
       adminApi.post<ConviteEnviado>(`/api/admin/empresas/${empresaId}/usuarios`, input),
     onSuccess: invalidar,
@@ -202,7 +203,7 @@ export function useAtivoAdmin() {
 /** Convida alguém para a equipe: o email leva o link para criar a senha (DEC-55). */
 export function useConvidarAdmin() {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: AdminConvidarInput) => adminApi.post<ConviteEnviado>('/api/admin/equipe', input),
     onSuccess: invalidar,
   })

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useListaPaginada } from '../../lib/paginacao'
 import type { Orcamento, OrcamentoInput, OrcamentoResumo, StatusOrcamento } from '../../types/api'
+import { useMutacaoUnica } from '../../lib/mutacaoUnica'
 
 const KEY = ['orcamento', 'list'] as const
 const PATH = '/api/orcamento'
@@ -30,7 +31,7 @@ export function useOrcamento(id: number | null) {
 
 export function useCreateOrcamento() {
   const qc = useQueryClient()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (body: OrcamentoInput) => api.post<Orcamento>(PATH, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   })
