@@ -81,6 +81,18 @@ describe('useNovaVersao', () => {
     expect(result.current).toBe(true)
   })
 
+  it('confere quando a janela volta ao foco, sem repetir em sequência', async () => {
+    const { result } = renderHook(() => useNovaVersao(60_000))
+    publicado = html('index-b2.js', 'index-c1.css')
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      window.dispatchEvent(new Event('online'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(result.current).toBe(true)
+  })
+
   it('em dev (sem /assets/ na página) não confere nada', async () => {
     document.head.innerHTML = '<script type="module" src="/src/main.tsx"></script>'
     const { result } = renderHook(() => useNovaVersao(1000))

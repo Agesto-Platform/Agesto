@@ -10,3 +10,9 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Arquivos do build: o nome leva o hash do conteúdo, então nunca mudam. Cache longo
+# evita que o navegador confira um por um a cada recarga (deixava o "Recarregar" lento).
+# O index.html fica com o padrão (sempre conferido) para a versão nova chegar.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
