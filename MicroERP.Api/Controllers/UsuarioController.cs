@@ -126,8 +126,9 @@ public sealed class UsuarioController : ApiControllerBase
             "Usuário reativado.");
     }
 
-    // Exclusão da própria conta (LGPD). Liberada para qualquer perfil.
+    // Exclusão da própria conta (LGPD). Liberada para qualquer perfil, mesmo sem aceitar os termos.
     [HttpDelete]
+    [PermiteTermosPendentes]
     public async Task<ActionResult<ApiResponse>> Delete(CancellationToken cancellationToken)
     {
         if (!TryGetUsuarioId(out var usuarioId) || !TryGetEmpresaId(out var empresaId))

@@ -12,6 +12,8 @@ namespace MicroERP.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+// Entrar, sair, trocar a senha e aceitar os termos funcionam antes do aceite (SEG-01).
+[PermiteTermosPendentes]
 public sealed class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
@@ -149,11 +151,14 @@ public sealed class AuthController : ApiControllerBase
         });
     }
 
-    // Sair: apaga o cookie de sessão do web (KAN-33). Sem cookie ligado, não faz nada;
-    // o token Bearer continua sendo descartado pelo próprio cliente.
+    // Sair: encerra a sessão no servidor (SEG-03) e apaga o cookie do web (KAN-33).
+    // Com token válido, a versão de sessão sobe e todos os tokens do usuário deixam de
+    // valer, em todos os aparelhos. Sem token (ou já expirado), só apaga o cookie.
     [HttpPost("sair")]
-    public ActionResult<ApiResponse> Sair()
+    public async Task<ActionResult<ApiResponse>> Sair(CancellationToken cancellationToken)
     {
+        if (TryGetUsuarioId(out var usuarioId))
+            await _authService.EncerrarSessoesAsync(usuarioId, cancellationToken);
         CookieDeSessao.Apagar(Response, _configuration);
         return Ok(new ApiResponse { Success = true, Message = "Sessão encerrada." });
     }

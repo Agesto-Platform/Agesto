@@ -1,11 +1,40 @@
 import { describe, it, expect, jest } from '@jest/globals'
-import { CARGA_COMPLETA_A_CADA_MS, carga, initialSync, descarga, sincronizar, resumoSincronizacao, getRecusas, motivoDaRecusa } from './sync'
-import { api } from '@/lib/api'
-import type { SyncDescargaRequest } from '@/types/api'
+import { CARGA_COMPLETA_A_CADA_MS, carga, initialSync, descarga, sincronizar, resumoSincronizacao, getRecusas, motivoDaRecusa, fatiar, mensagemDaFalha } from './sync'
+import { api, MENSAGEM_SEM_RESPOSTA } from '@/lib/api'
+import { ApiError } from '@/lib/errors'
+import type { SyncDescargaRequest, SyncDescargaResponse } from '@/types/api'
 import { createMemoryDb } from '@/db/memoryDb'
 import { getConfig, DEFAULT_CONFIG } from '@/lib/appConfig'
 import { getSugeridos } from '@/lib/sugeridos'
 import { seedCarga } from '@/mocks/data'
+
+/**
+ * Simula o servidor nas levas da Descarga (API-05): cada chamada recebe só a parte
+ * de `resposta` que diz respeito aos uuids enviados nela.
+ */
+function porLeva(resposta: Partial<SyncDescargaResponse>) {
+  return (_path: string, body: unknown) => {
+    const b = body as SyncDescargaRequest
+    const enviados = [...b.clientes, ...(b.servicos ?? []), ...b.atendimentos, ...(b.conclusoes ?? [])]
+      .map((x) => x.uuid.toLowerCase())
+    const tem = (u: string) => enviados.includes(u.toLowerCase())
+    return Promise.resolve({
+      clientesImportados: b.clientes.length ? (resposta.clientesImportados ?? 0) : 0,
+      servicosImportados: b.servicos?.length ? (resposta.servicosImportados ?? 0) : 0,
+      atendimentosImportados: b.atendimentos.length ? (resposta.atendimentosImportados ?? 0) : 0,
+      conclusoesImportadas: b.conclusoes?.length ? (resposta.conclusoesImportadas ?? 0) : 0,
+      clientesSincronizados: (resposta.clientesSincronizados ?? []).filter(tem),
+      servicosSincronizados: (resposta.servicosSincronizados ?? []).filter(tem),
+      atendimentosSincronizados: (resposta.atendimentosSincronizados ?? []).filter(tem),
+      conclusoesSincronizadas: (resposta.conclusoesSincronizadas ?? []).filter(tem),
+      clientesMapeados: (resposta.clientesMapeados ?? []).filter((m) => tem(m.uuid)),
+      servicosMapeados: (resposta.servicosMapeados ?? []).filter((m) => tem(m.uuid)),
+      recusas: (resposta.recusas ?? []).filter((r) => tem(r.uuid)),
+      erros: (resposta.erros ?? []).filter((e) => enviados.some((u) => e.toLowerCase().includes(u))),
+      sincronizadoEm: resposta.sincronizadoEm ?? '2026-08-11T12:00:00Z',
+    } as never)
+  }
+}
 
 describe('sync.carga (mock)', () => {
   it('popula o banco injetado com os dados de referência e marca lastSync', async () => {
@@ -218,14 +247,14 @@ describe('sync.carga (mock)', () => {
         itensProduto: [], itensServico: [], syncedAt: null,
       })
     }
-    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+    const post = jest.spyOn(api, 'post').mockImplementation(porLeva({
       clientesImportados: 1,
       atendimentosImportados: 1,
       clientesSincronizados: ['c-ok'],
       atendimentosSincronizados: ['a-ok'], // Guid do servidor vem em minúsculas
       erros: ["Atendimento 'a-ruim': Estoque insuficiente para produto 'Gás'."],
       sincronizadoEm: '2026-08-11T12:00:00Z',
-    })
+    }))
 
     const r = await descarga(mem)
 
@@ -248,7 +277,7 @@ describe('sync.carga (mock)', () => {
     const base = { status: 'Concluido' as const, dataRegistro: '2026-08-11', dataAgendada: null, itensProduto: [], itensServico: [], syncedAt: null }
     await mem.addAtendimento({ ...base, uuid: 'a-cli', clienteId: null, clienteUuid: 'c-ruim' })
     await mem.addAtendimento({ ...base, uuid: 'A-EST', clienteId: 1 })
-    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+    const post = jest.spyOn(api, 'post').mockImplementation(porLeva({
       clientesImportados: 0,
       atendimentosImportados: 0,
       clientesSincronizados: [],
@@ -261,7 +290,7 @@ describe('sync.carga (mock)', () => {
         { uuid: 'a-est', motivo: 'Data de registro inválida.' },
       ],
       sincronizadoEm: '2026-08-11T12:00:00Z',
-    })
+    }))
 
     await descarga(mem)
 
@@ -298,7 +327,7 @@ describe('sync.carga (mock)', () => {
         dataAgendada: null, itensProduto: [], itensServico: [], syncedAt: null,
       })
     }
-    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+    const post = jest.spyOn(api, 'post').mockImplementation(porLeva({
       clientesImportados: 1,
       atendimentosImportados: 1,
       clientesSincronizados: ['C-NOVO'],
@@ -306,12 +335,14 @@ describe('sync.carga (mock)', () => {
       clientesMapeados: [{ uuid: 'C-NOVO', id: 77 }],
       erros: ["Atendimento 'a-ruim': Estoque insuficiente."],
       sincronizadoEm: '2026-08-11T12:00:00Z',
-    })
+    }))
 
     await descarga(mem)
 
-    const enviado = post.mock.calls[0][1] as SyncDescargaRequest
-    expect(enviado.atendimentos.map((a) => a.clienteUuid)).toEqual(['c-novo', 'c-novo'])
+    // Primeiro a leva do cliente; os atendimentos já saem religados ao id do servidor.
+    expect((post.mock.calls[0][1] as SyncDescargaRequest).clientes.map((c) => c.uuid)).toEqual(['c-novo'])
+    const enviado = post.mock.calls[1][1] as SyncDescargaRequest
+    expect(enviado.atendimentos.map((a) => [a.clienteId, a.clienteUuid])).toEqual([[77, null], [77, null]])
     const pendente = await mem.getPendingAtendimentos()
     expect(pendente).toHaveLength(1)
     expect(pendente[0]).toMatchObject({ uuid: 'a-ruim', clienteId: 77, clienteUuid: null })
@@ -330,7 +361,7 @@ describe('sync.carga (mock)', () => {
         itensProduto: [], itensServico: [{ servicoId: null, servicoUuid: 's-novo', quantidade: 1 }], syncedAt: null,
       })
     }
-    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+    const post = jest.spyOn(api, 'post').mockImplementation(porLeva({
       clientesImportados: 0,
       servicosImportados: 1,
       atendimentosImportados: 1,
@@ -340,7 +371,7 @@ describe('sync.carga (mock)', () => {
       atendimentosSincronizados: ['a-ok'],
       erros: ["Atendimento 'a-ruim': Estoque insuficiente."],
       sincronizadoEm: '2026-10-17T12:00:00Z',
-    })
+    }))
 
     const r = await descarga(mem)
 
@@ -348,7 +379,9 @@ describe('sync.carga (mock)', () => {
     expect(enviado.servicos).toEqual([
       { uuid: 's-novo', descricao: 'Limpeza de dreno', tipoCobranca: 'Empreitada', valorHora: null, valorEmpreitada: 120 },
     ])
-    expect(enviado.atendimentos[0].itensServico).toEqual([{ servicoId: null, servicoUuid: 's-novo', quantidade: 1 }])
+    // A leva dos atendimentos vai depois, com o item já religado ao id do servidor.
+    const atendimentos = post.mock.calls[1][1] as SyncDescargaRequest
+    expect(atendimentos.atendimentos[0].itensServico).toEqual([{ servicoId: 55, servicoUuid: null, quantidade: 1 }])
     expect(r.servicosImportados).toBe(1)
     expect((await mem.getPendingServicos())[0].syncedAt).not.toBeNull()
     const pendente = await mem.getPendingAtendimentos()
@@ -369,13 +402,13 @@ describe('sync.carga (mock)', () => {
       itensProduto: [], existente: true, syncedAt: null,
       itensServico: [{ uuid: 'item-1', servicoId: null, servicoUuid: 's-novo', precoUnitario: 150, quantidade: 1 }],
     })
-    const post = jest.spyOn(api, 'post').mockResolvedValueOnce({
+    const post = jest.spyOn(api, 'post').mockImplementation(porLeva({
       clientesImportados: 0, servicosImportados: 1, atendimentosImportados: 0, conclusoesImportadas: 0,
       clientesSincronizados: [], servicosSincronizados: ['s-novo'], servicosMapeados: [{ uuid: 's-novo', id: 55 }],
       atendimentosSincronizados: [], erros: ["Conclusão 'at-201': Estoque insuficiente."],
       recusas: [{ uuid: 'at-201', motivo: 'Estoque insuficiente.' }],
       sincronizadoEm: '2026-10-17T12:00:00Z',
-    })
+    }))
 
     await descarga(mem)
 
@@ -410,6 +443,95 @@ describe('sync.carga (mock)', () => {
     expect(primeiro.itensProduto[0].uuid).toBe('p-1')
     expect(segundo.itensServico[0].uuid).toBe(primeiro.itensServico[0].uuid)
     post.mockRestore()
+  })
+
+  // API-05: muita coisa acumulada offline sai em levas, cadastros antes dos atendimentos.
+  it('descarga grande sai em levas dentro dos limites da API', async () => {
+    const mem = createMemoryDb()
+    for (let i = 0; i < 120; i++) {
+      await mem.addCliente({
+        uuid: `c-${i}`, nome: `Cliente ${i}`, cpf: `${i}`.padStart(11, '0'), telefone: null,
+        logradouro: null, numero: null, bairro: null, cidade: null, cep: null, syncedAt: null,
+      })
+    }
+    for (let i = 0; i < 250; i++) {
+      await mem.addAtendimento({
+        uuid: `a-${i}`, clienteId: 1, status: 'Concluido', dataRegistro: '2026-08-11', dataAgendada: null,
+        itensProduto: [], itensServico: [], syncedAt: null,
+      })
+    }
+    const todos = (b: SyncDescargaRequest) => [...b.clientes, ...b.atendimentos].map((x) => x.uuid)
+    const post = jest.spyOn(api, 'post').mockImplementation((_p, body) => {
+      const b = body as SyncDescargaRequest
+      return porLeva({
+        clientesImportados: b.clientes.length, atendimentosImportados: b.atendimentos.length,
+        clientesSincronizados: b.clientes.map((c) => c.uuid), atendimentosSincronizados: b.atendimentos.map((a) => a.uuid),
+      })(_p, body)
+    })
+
+    const r = await descarga(mem)
+
+    const levas = post.mock.calls.map((c) => c[1] as SyncDescargaRequest)
+    expect(levas.map((b) => [b.clientes.length, b.atendimentos.length])).toEqual([[100, 0], [20, 0], [0, 100], [0, 100], [0, 50]])
+    expect(new Set(levas.flatMap(todos)).size).toBe(370)
+    expect(r.clientesImportados).toBe(120)
+    expect(r.atendimentosImportados).toBe(250)
+    expect(await mem.getPendingAtendimentos()).toHaveLength(0)
+    post.mockRestore()
+  })
+
+  it('fatiar respeita o teto de bytes e manda sozinho o item grande', () => {
+    const itens = ['a'.repeat(30), 'b'.repeat(30), 'c'.repeat(200), 'd']
+    expect(fatiar(itens, 10, 70).map((l) => l.length)).toEqual([2, 1, 1])
+  })
+
+  it('leva que falha no meio guarda o que já foi aceito e segue pendente o resto', async () => {
+    const mem = createMemoryDb()
+    await mem.addCliente({
+      uuid: 'c-1', nome: 'Aceito', cpf: '11122233344', telefone: null,
+      logradouro: null, numero: null, bairro: null, cidade: null, cep: null, syncedAt: null,
+    })
+    await mem.addAtendimento({
+      uuid: 'a-1', clienteId: 1, status: 'Concluido', dataRegistro: '2026-08-11', dataAgendada: null,
+      itensProduto: [], itensServico: [], syncedAt: null,
+    })
+    const post = jest.spyOn(api, 'post')
+      .mockImplementationOnce(porLeva({ clientesImportados: 1, clientesSincronizados: ['c-1'] }))
+      .mockRejectedValueOnce(new ApiError(429, 'Muitas tentativas.'))
+
+    await expect(descarga(mem)).rejects.toMatchObject({ status: 429 })
+
+    expect((await mem.getPendingClientes())[0].syncedAt).not.toBeNull()
+    expect((await mem.getPendingAtendimentos()).map((a) => a.uuid)).toEqual(['a-1'])
+    post.mockRestore()
+  })
+
+  // MOB-03: o envio recusado não impede de receber agenda e catálogo.
+  it('envio recusado ainda baixa a Carga e mostra o motivo', async () => {
+    const mem = createMemoryDb()
+    await mem.addAtendimento({
+      uuid: 'a-1', clienteId: 1, status: 'Concluido', dataRegistro: '2026-08-11', dataAgendada: null,
+      itensProduto: [], itensServico: [], syncedAt: null,
+    })
+    const post = jest.spyOn(api, 'post').mockRejectedValueOnce(new ApiError(413, 'Envio grande demais. Tente enviar menos dados por vez.'))
+    const get = jest.spyOn(api, 'get')
+
+    const erro = await sincronizar(mem).catch((e: unknown) => e)
+
+    expect(erro).toBeInstanceOf(ApiError)
+    expect(get.mock.calls.some(([path]) => String(path).startsWith('/api/sync/carga'))).toBe(true)
+    expect((await mem.getClientes()).length).toBeGreaterThan(0)
+    expect(mensagemDaFalha(erro)).toBe('O servidor recusou o envio: Envio grande demais. Tente enviar menos dados por vez.')
+    post.mockRestore()
+    get.mockRestore()
+  })
+
+  it('mensagem da falha diz o que o agente pode fazer', () => {
+    expect(mensagemDaFalha(new ApiError(429, 'x'))).toBe('Muitas sincronizações seguidas. Aguarde um minuto e tente de novo.')
+    expect(mensagemDaFalha(new ApiError(428, 'x'))).toBe('Aceite os termos de uso para sincronizar.')
+    expect(mensagemDaFalha(new ApiError(503, 'x'))).toBe('O servidor falhou. Seus dados seguem no aparelho; tente de novo em instantes.')
+    expect(mensagemDaFalha(new Error(MENSAGEM_SEM_RESPOSTA))).toBe(MENSAGEM_SEM_RESPOSTA)
+    expect(mensagemDaFalha(new TypeError('Network request failed'))).toBe('Falha ao sincronizar. Tente novamente com internet.')
   })
 
   it('serviço rejeitado pelo servidor segue pendente', async () => {
