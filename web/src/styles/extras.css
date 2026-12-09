@@ -56,6 +56,9 @@
   }
   @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
+  /* tela que quebrou ou não carregou (BarreiraDeErro) */
+  .erro-tela { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; }
+
   /* nova versão publicada: fica até recarregar ou fechar */
   .aviso-versao {
     position: fixed; left: 50%; bottom: 20px; z-index: 85; translate: -50% 0;

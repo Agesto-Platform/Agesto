@@ -9,6 +9,16 @@ import { useEffect, useState } from 'react'
 
 const INTERVALO_MS = 5 * 60 * 1000
 
+/**
+ * `true` quando o erro é o arquivo de uma tela que não carregou: rede caiu ou
+ * saiu uma publicação nova e o arquivo antigo sumiu. Cada navegador escreve de
+ * um jeito (Chrome, Firefox, Safari e o preload do Vite).
+ */
+export function falhaAoCarregarTela(erro: unknown): boolean {
+  const msg = erro instanceof Error ? erro.message : String(erro)
+  return /dynamically imported module|module script failed|unable to preload/i.test(msg)
+}
+
 /** Os arquivos de /assets/ (scripts e estilos) que um documento carrega, em ordem fixa. */
 export function assetsDoDocumento(doc: Document): string {
   const urls = [
