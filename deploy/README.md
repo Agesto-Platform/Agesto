@@ -20,6 +20,8 @@ Navegador ──HTTPS──> Cloudflare Pages (web)
 
    Se a senha tiver `;` ou `"`, coloque-a entre aspas simples: `Password='minha;senha'`.
 
+   O pooler de sessão aceita 15 conexões por usuário do banco. A API limita o próprio pool a 10 conexões quando a connection string não define `Maximum Pool Size` (PERF-01). Para mudar o teto, use a variável `Database__MaxPoolSize` ou ponha `Maximum Pool Size` na connection string; no pooler de sessão, mantenha abaixo de 15.
+
 ## 2. Migrations
 
 A aplicação de migrations **depende de autorização do Davi** (AGENTS.md). A API não aplica migrations sozinha ao subir.
