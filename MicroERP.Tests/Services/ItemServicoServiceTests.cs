@@ -1,3 +1,4 @@
+using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
 using MicroERP.Api.Enums;
 using MicroERP.Api.Models;
@@ -18,6 +19,9 @@ public sealed class ItemServicoServiceTests
 
     public ItemServicoServiceTests()
     {
+        _atendimentoRepoMock
+            .Setup(r => r.TravarParaAlteracaoAsync(It.IsAny<long>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TravaAtendimento.Nenhuma);
         _service = new ItemServicoService(
             _itemServicoRepoMock.Object,
             _atendimentoRepoMock.Object,
