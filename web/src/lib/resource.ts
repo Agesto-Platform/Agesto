@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
+import { useMutacaoUnica } from './mutacaoUnica'
 
 /**
  * Fábrica de hooks de mutação para um recurso REST no padrão do backend
@@ -12,7 +13,7 @@ export function createResource<TResp, TInput>(path: string, key: string) {
 
   function useCreate() {
     const qc = useQueryClient()
-    return useMutation({
+    return useMutacaoUnica({
       mutationFn: (body: TInput) => api.post<TResp>(path, body),
       onSuccess: () => qc.invalidateQueries({ queryKey: listKey }),
     })

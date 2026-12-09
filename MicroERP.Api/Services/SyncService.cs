@@ -545,6 +545,9 @@ public sealed class SyncService : ISyncService
             await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
             try
             {
+                // CARGA-01: segura o atendimento antes de ler. Uma alteração do Dono no
+                // mesmo instante espera o commit, e a conclusão lê o que ela gravou.
+                await TravaAtendimento.TravarLinhaAsync(_dbContext, empresaId, conclusao.Uuid, cancellationToken);
                 var atendimento = await _dbContext.Atendimentos
                     .Include(a => a.ItensProduto)
                     .Include(a => a.ItensServico)

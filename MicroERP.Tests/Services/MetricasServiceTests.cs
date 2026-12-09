@@ -322,6 +322,43 @@ public sealed class MetricasServiceTests
         Assert.Equal(r.Faturamento, r.ReceitaPorDia.Sum(p => p.Valor));
     }
 
+    // E2E-10: o mês das métricas é o da data do serviço (DataAgendada ?? DataRegistro),
+    // não o do registro. Registrado (ou convertido) em novembro e agendado para dezembro
+    // entra em dezembro em faturamento, vendas, serviços e estoque.
+    [Fact]
+    public async Task Metricas_UsamADataDoServico_NaoADataDeRegistro()
+    {
+        await using var db = CreateContext();
+        db.Produtos.Add(Produto(1, "Filtro", 1, 10));
+        db.Servicos.Add(Servico(1, "Instalação", TipoCobranca.Empreitada, 1));
+        var registro = new DateTime(2026, 11, 20, 15, 0, 0, DateTimeKind.Utc);
+        var agendado = new DateTime(2026, 12, 5, 15, 0, 0, DateTimeKind.Utc);
+        AddAtendimentoComProduto(db, 1, 1, StatusAtendimento.Concluido, 50m, registro, (1, 1, 50m));
+        AddAtendimentoComServico(db, 2, 1, StatusAtendimento.Concluido, 150m, registro, (1, 1, 150m));
+        // Sem agendamento: continua no mês do registro.
+        AddAtendimentoComServico(db, 3, 1, StatusAtendimento.Concluido, 70m, registro, (1, 1, 70m));
+        await db.SaveChangesAsync();
+        foreach (var a in db.Atendimentos.Where(a => a.Id != 3)) a.DataAgendada = agendado;
+        await db.SaveChangesAsync();
+
+        var service = new MetricasService(new MetricasRepository(db));
+        var novIni = new DateTime(2026, 11, 1, 3, 0, 0, DateTimeKind.Utc);
+        var novFim = new DateTime(2026, 12, 1, 2, 59, 59, DateTimeKind.Utc);
+        var dezIni = novFim.AddSeconds(1);
+        var dezFim = new DateTime(2027, 1, 1, 2, 59, 59, DateTimeKind.Utc);
+
+        var novembro = await service.GetRentabilidadeAsync(1, novIni, novFim, CancellationToken.None);
+        var dezembro = await service.GetRentabilidadeAsync(1, dezIni, dezFim, CancellationToken.None);
+        Assert.Equal(70m, novembro.Faturamento);
+        Assert.Equal(200m, dezembro.Faturamento);
+        Assert.Equal(new DateOnly(2026, 12, 5), Assert.Single(dezembro.ReceitaPorDia).Dia);
+
+        Assert.Equal(50m, (await service.GetVendasAsync(1, dezIni, dezFim, CancellationToken.None)).ReceitaTotal);
+        Assert.Equal(0m, (await service.GetVendasAsync(1, novIni, novFim, CancellationToken.None)).ReceitaTotal);
+        var servicosDez = await service.GetServicosAsync(1, dezIni, dezFim, CancellationToken.None);
+        Assert.Equal(150m, servicosDez.ReceitaTotal);
+    }
+
     // ---- helpers ----
 
     private static Produto Produto(long id, string nome, long empresaId, int estoque) => new()
