@@ -75,6 +75,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [termos])
 
   const logout = useCallback(() => {
+    // SEG-03: encerra a sessão também na API. Sem rede ou com o token já vencido,
+    // sai do mesmo jeito; o pedido leva o token antes de ele ser apagado abaixo.
+    if (getToken()) void api.post<null>('/api/auth/sair', null).catch(() => undefined)
     clearToken()
     queryClient.clear()
     setDeve(false)

@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using MicroERP.Api.Authorization;
 using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Repositories;
 using MicroERP.Api.Repositories.Interfaces;
 using MicroERP.Api.Services;
@@ -23,9 +24,18 @@ var builder = WebApplication.CreateBuilder(args);
 // do sync tem limite próprio no controller.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
 
-builder.Services.AddControllers()
+// SEG-01: rotas autenticadas exigem o aceite da versão vigente dos termos.
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<TermosPendentesFilter>();
+        // SEG-06: data sem fuso na URL vale como UTC.
+        options.ModelBinderProviders.Insert(0, new DataUtcModelBinderProvider());
+    })
     .ConfigureApiBehaviorOptions(options =>
     {
+        // SEG-06: NotFound(), Forbid() e afins sem corpo saem no envelope (UseRespostasDeErro),
+        // não como ProblemDetails.
+        options.SuppressMapClientErrors = true;
         options.InvalidModelStateResponseFactory = context =>
         {
             var errors = context.ModelState.Values
@@ -42,8 +52,11 @@ builder.Services.AddControllers()
         };
     })
     .AddJsonOptions(options =>
-        options.JsonSerializerOptions.Converters.Add(
-            new System.Text.Json.Serialization.JsonStringEnumConverter()));
+    {
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        // SEG-06: data sem fuso no corpo vale como UTC.
+        options.JsonSerializerOptions.Converters.Add(new DataUtcJsonConverter());
+    });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -175,10 +188,14 @@ builder.Services.AddAuthentication(options =>
             OnTokenValidated = async context =>
             {
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                if (!await TokenRevalidator.IsValidAsync(db, context.Principal!, context.HttpContext.RequestAborted))
+                var sessao = await TokenRevalidator.RevalidarAsync(db, context.Principal!, context.HttpContext.RequestAborted);
+                if (sessao is null)
                 {
                     context.Fail("Sessao revogada.");
+                    return;
                 }
+                // SEG-01: marca quem ainda não aceitou os termos vigentes; o filtro barra com 428.
+                TermosAceitos.MarcarSePendente(context.Principal!, sessao, builder.Configuration);
             }
         };
     })
@@ -309,6 +326,9 @@ var app = builder.Build();
 
 app.Logger.LogInformation("CORS liberado para: {Origins}",
     allowedOrigins.Length > 0 ? string.Join(", ", allowedOrigins) : "(nenhuma origem)");
+
+// SEG-06: todo erro no envelope ApiResponse, inclusive exceção e resposta sem corpo.
+app.UseRespostasDeErro();
 
 app.UseForwardedHeaders();
 
