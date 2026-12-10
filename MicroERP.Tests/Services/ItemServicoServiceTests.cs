@@ -66,6 +66,21 @@ public sealed class ItemServicoServiceTests
             _service.CreateAsync(1, new ItemServicoCreateRequest { AtendimentoId = 1, ServicoId = 5, Quantidade = 1 }, CancellationToken.None));
     }
 
+    // E2E-12: o item guarda o tipo da época; editar depois segue a regra dele, não a do catálogo.
+    [Fact]
+    public async Task UpdateAsync_ServicoVirouEmpreitada_ItemAntigoSegueMultiplicando()
+    {
+        var item = new ItemServico { Id = 1, AtendimentoId = 1, ServicoId = 5, Quantidade = 2, PrecoUnitario = 50m, Subtotal = 100m, TipoCobranca = TipoCobranca.PorHora };
+        _itemServicoRepoMock.Setup(r => r.GetByIdAsync(1, 1, true, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+        _servicoRepoMock.Setup(r => r.GetByIdAsync(1, 5, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Servico { Id = 5, TipoCobranca = TipoCobranca.Empreitada, ValorEmpreitada = 400m });
+
+        var result = await _service.UpdateAsync(1, 1, new ItemServicoUpdateRequest { Quantidade = 3 }, CancellationToken.None);
+
+        Assert.Equal(150m, result.Subtotal); // 3 x 50, por hora como foi lançado
+        Assert.Equal(TipoCobranca.PorHora, result.TipoCobranca);
+    }
+
     [Fact]
     public async Task CreateAsync_PorHora_CalculatesSubtotalCorrectly()
     {
@@ -92,6 +107,7 @@ public sealed class ItemServicoServiceTests
 
         Assert.Equal(300m, result.Subtotal); // 3 * 100
         Assert.Equal(100m, result.PrecoUnitario);
+        _itemServicoRepoMock.Verify(r => r.AddAsync(It.Is<ItemServico>(i => i.TipoCobranca == TipoCobranca.PorHora), It.IsAny<CancellationToken>()));
         _itemServicoRepoMock.Verify(r => r.AddAsync(It.IsAny<ItemServico>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 

@@ -107,6 +107,26 @@ public sealed class MetricasServiceTests
         Assert.Null(dreno.ReceitaPorHora);
     }
 
+    // E2E-12: trocar o tipo do serviço no catálogo não reescreve as horas do passado.
+    [Fact]
+    public async Task GetServicos_TrocarOTipoNoCatalogo_MantemAsHorasDoPassado()
+    {
+        await using var db = CreateContext();
+        var manutencao = Servico(1, "Manutencao", TipoCobranca.PorHora, empresaId: 1);
+        db.Servicos.Add(manutencao);
+        AddAtendimentoComServico(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 100, NoPeriodo,
+            (servicoId: 1, qtd: 2, subtotal: 100m)); // 2 h lançadas por hora
+        await db.SaveChangesAsync();
+
+        manutencao.TipoCobranca = TipoCobranca.Empreitada; // sem duração estimada
+        await db.SaveChangesAsync();
+
+        var servicos = await new MetricasService(new MetricasRepository(db)).GetServicosAsync(1, De, Ate, CancellationToken.None);
+        var linha = servicos.ReceitaPorServico.Single();
+        Assert.Equal(2m, linha.Horas);
+        Assert.Equal(50m, linha.ReceitaPorHora);
+    }
+
     [Fact]
     public async Task GetServicos_MargemPorHora_RateiaAMargemDoAtendimentoPelaReceita()
     {
@@ -413,7 +433,9 @@ public sealed class MetricasServiceTests
                 ServicoId = servicoId,
                 Quantidade = qtd,
                 PrecoUnitario = qtd > 0 ? subtotal / qtd : 0m,
-                Subtotal = subtotal
+                Subtotal = subtotal,
+                // Como no lançamento real: o item guarda o tipo do serviço daquele dia.
+                TipoCobranca = db.Servicos.Local.FirstOrDefault(s => s.Id == servicoId)?.TipoCobranca ?? TipoCobranca.PorHora
             });
         }
     }

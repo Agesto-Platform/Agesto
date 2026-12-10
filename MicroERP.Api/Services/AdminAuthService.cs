@@ -23,6 +23,7 @@ public sealed class AdminAuthService : IAdminAuthService
     private readonly IConviteService _convites;
     private readonly IEnvioCodigoAdmin _codigos;
     private readonly PasswordHasher<AdminPlataforma> _hasher = new();
+    private readonly ITentativasDeLogin _tentativas;
 
     // Verificação em duas etapas por email (DEC-52). Admin:DoisFatores=false
     // desliga (só para emergência, ex.: Brevo fora do ar).
@@ -33,8 +34,10 @@ public sealed class AdminAuthService : IAdminAuthService
     private static readonly string HashFicticio = new PasswordHasher<AdminPlataforma>()
         .HashPassword(new AdminPlataforma(), Guid.NewGuid().ToString());
 
-    public AdminAuthService(AppDbContext db, IConfiguration configuration, IConviteService convites, IEnvioCodigoAdmin codigos)
+    public AdminAuthService(AppDbContext db, IConfiguration configuration, IConviteService convites, IEnvioCodigoAdmin codigos,
+        ITentativasDeLogin? tentativas = null)
     {
+        _tentativas = tentativas ?? TentativasDeLogin.Isolada();
         _db = db;
         _configuration = configuration;
         _convites = convites;
@@ -46,18 +49,21 @@ public sealed class AdminAuthService : IAdminAuthService
     public async Task<AdminAuthResponse?> LoginAsync(AdminLoginRequest request, string? ip, CancellationToken cancellationToken)
     {
         var email = AuthService.NormalizeEmail(request.Email);
+        // Trava por e-mail e IP (SEG-05), como no painel: não tranca o admin de fora
+        // nem revela se o e-mail tem conta.
+        if (_tentativas.Bloqueio(Escopo, email) is { } restante)
+            throw new ContaBloqueadaException(AuthService.MensagemBloqueio(restante));
+
         var admin = await _db.AdminsPlataforma.FirstOrDefaultAsync(a => a.Email == email, cancellationToken);
         if (admin is null)
         {
             _hasher.VerifyHashedPassword(new AdminPlataforma(), HashFicticio, request.Senha);
+            if (_tentativas.RegistrarFalha(Escopo, email) is { } bloqueio)
+                throw new ContaBloqueadaException(AuthService.MensagemBloqueio(bloqueio));
             return null;
         }
 
         var agora = DateTime.UtcNow;
-
-        // Bloqueada (DEC-52): nem a senha certa entra até o prazo acabar.
-        if (admin.BloqueadoAte > agora)
-            throw new ContaBloqueadaException(MensagemBloqueio(admin.BloqueadoAte.Value - agora));
 
         var verificacao = _hasher.VerifyHashedPassword(admin, admin.Senha, request.Senha);
         // Admin desativado recebe a mesma resposta de senha errada. A tentativa
@@ -66,21 +72,20 @@ public sealed class AdminAuthService : IAdminAuthService
         {
             AdminAuditoria.Registrar(_db, admin.Id, "login-falhou",
                 detalhes: admin.Ativo ? "Senha incorreta" : "Conta desativada", ip: ip);
-            admin.TentativasLoginFalhas++;
-            if (admin.TentativasLoginFalhas >= AuthService.TentativasAteBloquear)
+            var bloqueio = _tentativas.RegistrarFalha(Escopo, email);
+            if (bloqueio is not null)
             {
-                admin.TentativasLoginFalhas = 0;
-                admin.BloqueadoAte = agora + AuthService.TempoDeBloqueio;
                 LimparDesafio(admin);
                 AdminAuditoria.Registrar(_db, admin.Id, "conta-bloqueada",
-                    detalhes: $"{AuthService.TentativasAteBloquear} senhas erradas seguidas", ip: ip);
-                await _db.SaveChangesAsync(cancellationToken);
-                throw new ContaBloqueadaException(MensagemBloqueio(AuthService.TempoDeBloqueio));
+                    detalhes: $"{AuthService.TentativasAteBloquear} senhas erradas seguidas deste IP", ip: ip);
             }
             await _db.SaveChangesAsync(cancellationToken);
+            if (bloqueio is { } tempo)
+                throw new ContaBloqueadaException(AuthService.MensagemBloqueio(tempo));
             return null;
         }
 
+        _tentativas.Limpar(Escopo, email);
         admin.TentativasLoginFalhas = 0;
         admin.BloqueadoAte = null;
 
@@ -124,8 +129,6 @@ public sealed class AdminAuthService : IAdminAuthService
         if (admin is null) return null;
 
         var agora = DateTime.UtcNow;
-        if (admin.BloqueadoAte > agora)
-            throw new ContaBloqueadaException(MensagemBloqueio(admin.BloqueadoAte.Value - agora));
 
         if (!admin.Ativo || admin.CodigoLoginExpiraEm is null || admin.CodigoLoginExpiraEm < agora)
         {
@@ -163,11 +166,7 @@ public sealed class AdminAuthService : IAdminAuthService
         admin.CodigoLoginTentativas = 0;
     }
 
-    private static string MensagemBloqueio(TimeSpan restante)
-    {
-        var minutos = Math.Max(1, (int)Math.Ceiling(restante.TotalMinutes));
-        return $"Conta bloqueada por excesso de tentativas. Tente de novo em {minutos} min.";
-    }
+    private const string Escopo = TentativasDeLogin.Admin;
 
     // "davi@empresa.com" -> "da***@empresa.com": a tela diz para onde foi o código.
     public static string MascararEmail(string email)
@@ -282,8 +281,8 @@ public sealed class AdminAuthService : IAdminAuthService
         var jwt = _configuration.GetSection("Jwt");
         var segredo = jwt["Secret"] ?? throw new InvalidOperationException("JWT secret not configured.");
         var audiencia = AdminAuth.Audiencia(jwt["Audience"] ?? string.Empty);
-        // DEC-53: o token de admin fica no localStorage do web, então vale só 24 horas por padrão.
-        var minutos = _configuration.GetValue("Admin:ExpiresMinutes", 1440);
+        // DEC-53 e SEG-08: o token de admin fica no navegador (sessionStorage), então vale só 8 horas por padrão.
+        var minutos = _configuration.GetValue("Admin:ExpiresMinutes", 480);
         var expiraEm = DateTime.UtcNow.AddMinutes(minutos);
 
         var claims = new List<Claim>

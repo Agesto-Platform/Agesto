@@ -23,9 +23,12 @@ public sealed class AdminEmpresaService : IAdminEmpresaService
     private readonly IAssinaturaService _assinaturas;
     private readonly TimeProvider _relogio;
     private readonly PasswordHasher<Usuario> _hasher = new();
+    private readonly ITentativasDeLogin _tentativas;
 
-    public AdminEmpresaService(AppDbContext db, IAuthService authService, IConviteService convites, IAssinaturaService assinaturas, TimeProvider relogio)
+    public AdminEmpresaService(AppDbContext db, IAuthService authService, IConviteService convites, IAssinaturaService assinaturas, TimeProvider relogio,
+        ITentativasDeLogin? tentativas = null)
     {
+        _tentativas = tentativas ?? TentativasDeLogin.Isolada();
         _db = db;
         _authService = authService;
         _convites = convites;
@@ -208,6 +211,7 @@ public sealed class AdminEmpresaService : IAdminEmpresaService
         empresa.MotivoBloqueio = motivo.Trim();
         // Bloqueio manual: só a equipe tira, nem o pagamento (DEC-58).
         empresa.BloqueioAutomatico = false;
+        await EncerrarSessoesDaEmpresaAsync(empresaId, cancellationToken);
 
         AdminAuditoria.Registrar(_db, adminId, "bloquear-empresa", empresaId, detalhes: empresa.MotivoBloqueio, ip: ip);
         await _db.SaveChangesAsync(cancellationToken);
@@ -278,6 +282,7 @@ public sealed class AdminEmpresaService : IAdminEmpresaService
         usuario.EmailConfirmadoEm ??= agora;
         usuario.TentativasLoginFalhas = 0;
         usuario.BloqueadoAte = null;
+        _tentativas.Liberar(TentativasDeLogin.Painel, usuario.Email);
         usuario.VersaoSessao++;
         usuario.UpdatedAt = agora;
         foreach (var t in await LinksDeSenha.Abertos(_db, usuario.Id, null).ToListAsync(cancellationToken))
@@ -307,6 +312,16 @@ public sealed class AdminEmpresaService : IAdminEmpresaService
                 CreatedAt = a.CreatedAt,
             })
             .ToListAsync(cancellationToken);
+    }
+
+    // Bloqueio manual pode ser resposta a incidente (conta comprometida): derruba os
+    // tokens de todos da empresa, para o desbloqueio não devolver o acesso a quem
+    // roubou um (SEG-04). O bloqueio automático por atraso não passa por aqui.
+    private async Task EncerrarSessoesDaEmpresaAsync(long empresaId, CancellationToken cancellationToken)
+    {
+        var usuarios = await _db.Usuarios.Where(u => u.EmpresaId == empresaId).ToListAsync(cancellationToken);
+        foreach (var usuario in usuarios)
+            usuario.VersaoSessao++;
     }
 
     private async Task<Empresa> ObterEmpresaAsync(long empresaId, CancellationToken cancellationToken) =>

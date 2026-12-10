@@ -58,6 +58,7 @@ public sealed class ItemServicoService : IItemServicoService
             ServicoId = request.ServicoId,
             Quantidade = request.Quantidade,
             PrecoUnitario = precoUnitario,
+            TipoCobranca = servico.TipoCobranca,
             // Empreitada nao multiplica por quantidade (DEC-04).
             Subtotal = servico.TipoCobranca == TipoCobranca.Empreitada
                 ? precoUnitario
@@ -90,7 +91,8 @@ public sealed class ItemServicoService : IItemServicoService
         var precoUnitario = request.PrecoUnitario ?? item.PrecoUnitario;
         item.Quantidade = request.Quantidade;
         item.PrecoUnitario = precoUnitario;
-        item.Subtotal = servico.TipoCobranca == TipoCobranca.Empreitada
+        // Regra do tipo da época do lançamento, não a do catálogo de hoje (E2E-12).
+        item.Subtotal = item.TipoCobranca == TipoCobranca.Empreitada
             ? precoUnitario
             : item.Quantidade * precoUnitario;
         item.UpdatedAt = DateTime.UtcNow;
@@ -163,7 +165,7 @@ public sealed class ItemServicoService : IItemServicoService
             AtendimentoId = item.AtendimentoId,
             ServicoId = item.ServicoId,
             ServicoDescricao = servico?.Descricao,
-            TipoCobranca = servico?.TipoCobranca,
+            TipoCobranca = item.TipoCobranca,
             CreatedAt = item.CreatedAt,
             UpdatedAt = item.UpdatedAt
         };

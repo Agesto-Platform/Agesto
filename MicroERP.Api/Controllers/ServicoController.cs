@@ -55,13 +55,21 @@ public sealed class ServicoController : ApiControllerBase
         if (!TryGetEmpresaId(out var empresaId))
             return Unauthorized(new ApiResponse { Success = false, Message = "Empresa não identificada no token." });
 
-        var servico = await _servicoService.CreateAsync(empresaId, request, cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { id = servico.Id }, new ApiResponse
+        try
         {
-            Success = true,
-            Message = "Serviço criado com sucesso.",
-            Data = servico
-        });
+            var servico = await _servicoService.CreateAsync(empresaId, request, cancellationToken);
+            return CreatedAtAction(nameof(GetById), new { id = servico.Id }, new ApiResponse
+            {
+                Success = true,
+                Message = "Serviço criado com sucesso.",
+                Data = servico
+            });
+        }
+        catch (ArgumentException ex)
+        {
+            // Falta o valor do tipo de cobrança: erro de quem preencheu, não do servidor (E2E-12).
+            return BadRequest(new ApiResponse { Success = false, Message = ex.Message });
+        }
     }
 
     [HttpPut("{id:long}")]
@@ -78,6 +86,10 @@ public sealed class ServicoController : ApiControllerBase
         catch (NotFoundException ex)
         {
             return NotFound(new ApiResponse { Success = false, Message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ApiResponse { Success = false, Message = ex.Message });
         }
     }
 

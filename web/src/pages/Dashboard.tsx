@@ -81,7 +81,7 @@ export function Dashboard() {
       actions={
         <>
           <PeriodSwitch value={period} onChange={setPeriod} />
-          <ButtonLink to="/orcamentos" variant="primary" icon="plus" viewTransition>
+          <ButtonLink to="/orcamentos" state={{ novo: true }} variant="primary" icon="plus" viewTransition>
             Novo orçamento
           </ButtonLink>
         </>
