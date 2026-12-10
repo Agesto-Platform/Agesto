@@ -93,6 +93,24 @@
 
 ---
 
+## Load test of 10/12/2026: recommendations
+
+> Local load test with the limits of Render Free (API with 0.1 CPU and 512 MB) and Supabase Free, in two runs: 1 Agente per empresa and 5 Agentes per empresa (local report by Davi, outside the repository). The bottleneck was always the API CPU; the database stayed far from its limits and there were no errors, only slowness. Capacity with headroom after KAN-114: about 50 empresas using the system at the same time, that is ~200 solo empresas or ~150 with 5 Agentes, assuming 1 in 10 active at peak. Every item is a proposal; Davi decides if and when.
+
+| # | Recommendation | Jira | Status |
+|---|---|---|---|
+| R1 | EF Core log at `Warning`: logging every SQL command took ~45% of the API CPU | KAN-114 | Done: in production since 10/12/2026 (PR #271, release #272) |
+| R2 | Compress API responses with gzip at the fastest level, except `/api/auth` and `/api/admin/auth`: the app's Carga goes from 104 KB to 12.6 KB. Brotli left out because it cost 20% to 28% of throughput at 0.1 CPU | KAN-114 | Done: in production since 10/12/2026 (PR #271, release #272); not yet checked in production |
+| R3 | Check in Cloudflare that the `agesto-keepalive` Worker is running | KAN-115 | To do |
+| R4 | Cut the 3 to 5 minutes of slowness after each deploy: warm up the main routes and test ReadyToRun | KAN-116 | To do |
+| R5 | Deploy outside business hours and do not sign out every session at once (10 logins at the same time took ~27 s) | KAN-117 | To do |
+| R6 | Every month, read outbound traffic and hours on Render, database size on Supabase and API CPU | KAN-118 | To do, during the pilot |
+| R7 | Paid Render plan (Starter) for the launch: 5 times more CPU and no sleep; the gain was not measured | KAN-12 | To do; test numbers added to the card |
+| R8 | Run the test again with the app's real behaviour, on Linux with 0.1 CPU, and measure database→API traffic | KAN-119 | To do, before the launch |
+| R9 | Limit the date window or add an index to the dashboard's "last sale per product" query (grew from ~1.2 ms to 17–25 ms with 3 times more jobs) | KAN-120 | To do, when the database has ~1 year of data |
+
+---
+
 ## Correções da auditoria de 17/11/2026
 
 > Auditoria completa da `develop` `0be630f`, com API local e PostgreSQL descartável (relatório local do Davi, fora do repositório). Os três achados abaixo foram corrigidos em 17/11 a pedido do Davi; os demais seguem só no relatório. Update 23/11/2026: the API and web fixes are in `main` since 18/11 (PR #224); the app fixes reach phones only in the next APK and were not tested on a device.
