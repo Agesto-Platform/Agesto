@@ -178,6 +178,9 @@ namespace MicroERP.Api.Migrations
                     b.Property<Guid>("Uuid")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("ValorRecebido")
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<decimal>("ValorTotal")
                         .HasColumnType("decimal(12,2)");
 
@@ -567,6 +570,11 @@ namespace MicroERP.Api.Migrations
 
                     b.Property<DateTime?>("SyncedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TipoCobranca")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

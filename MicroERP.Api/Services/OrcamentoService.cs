@@ -11,7 +11,6 @@ namespace MicroERP.Api.Services;
 
 public sealed class OrcamentoService : IOrcamentoService
 {
-    private readonly AppDbContext _dbContext;
     private readonly IOrcamentoRepository _orcamentoRepository;
     private readonly IClienteRepository _clienteRepository;
     private readonly IAtendimentoService _atendimentoService;
@@ -19,14 +18,12 @@ public sealed class OrcamentoService : IOrcamentoService
     private readonly IItemServicoService _itemServicoService;
 
     public OrcamentoService(
-        AppDbContext dbContext,
         IOrcamentoRepository orcamentoRepository,
         IClienteRepository clienteRepository,
         IAtendimentoService atendimentoService,
         IItemProdutoService itemProdutoService,
         IItemServicoService itemServicoService)
     {
-        _dbContext = dbContext;
         _orcamentoRepository = orcamentoRepository;
         _clienteRepository = clienteRepository;
         _atendimentoService = atendimentoService;
@@ -91,18 +88,14 @@ public sealed class OrcamentoService : IOrcamentoService
             }
 
             // Sem FK nessas colunas: garante que o item aponta para o catalogo da propria empresa.
-            if (itemRequest.ProdutoId is { } produtoId && !await _dbContext.Produtos.AnyAsync(
-                    p => p.Id == produtoId && p.EmpresaId == empresaId && p.DeletedAt == null, cancellationToken))
+            if (itemRequest.ProdutoId is { } produtoId && !await _orcamentoRepository.ProdutoDaEmpresaAsync(empresaId, produtoId, cancellationToken))
             {
                 throw new NotFoundException($"Produto {produtoId} não encontrado.");
             }
 
             if (itemRequest.ServicoId is { } servicoId)
             {
-                var tipoCobranca = await _dbContext.Servicos
-                    .Where(s => s.Id == servicoId && s.EmpresaId == empresaId && s.DeletedAt == null)
-                    .Select(s => (TipoCobranca?)s.TipoCobranca)
-                    .FirstOrDefaultAsync(cancellationToken);
+                var tipoCobranca = await _orcamentoRepository.TipoCobrancaDoServicoAsync(empresaId, servicoId, cancellationToken);
                 if (tipoCobranca is null)
                     throw new NotFoundException($"Serviço {servicoId} não encontrado.");
 
@@ -187,7 +180,7 @@ public sealed class OrcamentoService : IOrcamentoService
 
         // Transacional: se qualquer item falhar (ex: estoque), desfaz tudo. Estoque so
         // baixa aqui, na conversao (DEC-16), reaproveitando os item-services.
-        await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var tx = await _orcamentoRepository.BeginTransactionAsync(cancellationToken);
         try
         {
             // A checagem acima sozinha deixa duas conversões simultâneas passarem

@@ -1,5 +1,5 @@
 import { AvisoAssinatura } from '../features/assinatura/AvisoAssinatura'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -116,13 +116,23 @@ export function AppShell() {
 
   const fecharNav = useCallback(() => setNavOpen(false), [])
 
+  // "Pular para o conteúdo": foca o <main> sem pôr #conteudo na URL (o roteador não precisa saber)
+  const pularParaConteudo = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    document.getElementById('conteudo')?.focus()
+  }
+
   return (
     <div className="app">
+      <a className="pular-conteudo" href="#conteudo" onClick={pularParaConteudo}>
+        Pular para o conteúdo
+      </a>
       <div className="shell" data-agent={agentOpen ? 'open' : 'closed'} data-nav={navOpen ? 'open' : 'closed'}>
-        <Sidebar onNavigate={fecharNav} />
+        <Sidebar navAberta={navOpen} onNavigate={fecharNav} />
         <div className="nav-scrim" onClick={fecharNav} />
         <div className="stage">
-          <div className="main">
+          {/* .main continua na classe: o CSS e a abertura (entrada.ts) leem por ela */}
+          <main className="main" id="conteudo" tabIndex={-1}>
             <Topbar agentOpen={agentOpen} onToggleAgent={() => escolherAgente(!agentOpen)} onOpenNav={() => setNavOpen(true)} />
             <div className="page">
               <AvisoAssinatura />
@@ -134,7 +144,7 @@ export function AppShell() {
                 </BarreiraDaRota>
               </div>
             </div>
-          </div>
+          </main>
           <AgentPanel period={period} onClose={() => escolherAgente(false)} onMascote={(api) => (painelRef.current = api)} />
         </div>
       </div>

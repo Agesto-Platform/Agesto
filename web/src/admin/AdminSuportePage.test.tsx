@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AdminSuportePage } from './AdminSuportePage'
 import { ToastProvider } from '../components/ui'
 import { adminApi } from './sessao'
+import { ApiError } from '../lib/api'
 import type { Ticket } from '../types/api'
 
 vi.mock('./sessao', async (importOriginal) => {
@@ -79,6 +80,26 @@ describe('AdminSuportePage', () => {
     await user.click(await screen.findByText('#7 · Dúvida'))
     await user.click(await screen.findByRole('button', { name: 'Marcar resolvido' }))
     expect(put).toHaveBeenCalledWith('/api/admin/suporte/7/status', { status: 'Resolvido' })
+  })
+
+  // UX-03: antes, com a API fora, a tabela ficava sem linhas e sem mensagem.
+  it('erro ao carregar os chamados mostra o aviso e Tentar de novo recarrega', async () => {
+    let falhar = true
+    get.mockImplementation(async (url: string) => {
+      if (falhar) throw new ApiError(500, 'Erro interno no servidor.')
+      return url.startsWith('/api/admin/suporte/') ? ticket : [ticket]
+    })
+    renderizar()
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os chamados')
+    expect(screen.getByRole('alert')).toHaveTextContent('Erro interno no servidor.')
+
+    falhar = false
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByText('Refri Sul')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('filtra pela situação', async () => {

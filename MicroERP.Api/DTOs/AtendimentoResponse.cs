@@ -15,6 +15,8 @@ public sealed class AtendimentoResponse
     // Cobrança mínima: null = a receber.
     public DateOnly? PagoEm { get; set; }
     public FormaRecebimento? FormaPagamento { get; set; }
+    /// <summary>Total no dia do recebimento; difere do ValorTotal se um item mudou depois.</summary>
+    public decimal? ValorRecebido { get; set; }
     public long ClienteId { get; set; }
     public long UsuarioId { get; set; }
     // Primeiro serviço, senão o primeiro produto; nulo sem itens. Vem preenchido na listagem.
