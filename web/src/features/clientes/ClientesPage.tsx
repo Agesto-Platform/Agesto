@@ -220,7 +220,14 @@ export function ClientesPage() {
                 <span className="avatar">{iniciais(sel.nome)}</span>
                 <h2>{sel.nome}</h2>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <ButtonLink to="/orcamentos" size="sm" variant="primary" icon="file" viewTransition>
+                  <ButtonLink
+                    to="/orcamentos"
+                    state={{ novo: true, cliente: sel }}
+                    size="sm"
+                    variant="primary"
+                    icon="file"
+                    viewTransition
+                  >
                     Novo orçamento
                   </ButtonLink>
                   {linkWhatsApp(sel.telefone) && (

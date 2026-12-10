@@ -426,6 +426,8 @@ export interface Atendimento {
   /** Cobrança: quando o cliente pagou ("2026-11-13"); null/ausente = a receber. */
   pagoEm?: string | null
   formaPagamento?: FormaRecebimento | null
+  /** Total no dia do recebimento (E2E-11); difere de valorTotal se um item mudou depois. */
+  valorRecebido?: number | null
   custoTotal: number
   margem: number
   clienteId: number

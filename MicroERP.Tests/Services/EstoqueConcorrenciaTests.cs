@@ -117,7 +117,7 @@ public sealed class EstoqueConcorrenciaTests
     {
         var clienteRepo = new ClienteRepository(db);
         return new SyncService(
-            db,
+            new SyncRepository(db),
             new ClienteService(clienteRepo),
             clienteRepo,
             new ProdutoRepository(db),

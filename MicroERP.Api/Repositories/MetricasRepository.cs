@@ -144,6 +144,8 @@ public sealed class MetricasRepository : IMetricasRepository
                 isv.ServicoId,
                 s.Descricao,
                 s.TipoCobranca,
+                // Tipo da época do lançamento: as horas do passado não mudam com o catálogo (E2E-12).
+                TipoDoItem = isv.TipoCobranca,
                 s.DuracaoMinutos,
                 isv.Quantidade,
                 isv.Subtotal,
@@ -184,6 +186,9 @@ public sealed class MetricasRepository : IMetricasRepository
                 g.Key.TipoCobranca,
                 g.Key.DuracaoMinutos,
                 Quantidade = g.Sum(x => x.Linha.Quantidade),
+                // Uma linha sem como medir o tempo deixa o total de horas desconhecido.
+                Horas = g.Aggregate((decimal?)0m, (soma, x) =>
+                    soma + HorasTrabalhadas(x.Linha.TipoDoItem, x.Linha.Quantidade, x.Linha.DuracaoMinutos)),
                 Receita = g.Sum(x => x.Linha.Subtotal),
                 Margem = g.Sum(x => x.Margem)
             })
@@ -192,7 +197,7 @@ public sealed class MetricasRepository : IMetricasRepository
         var receitaPorServico = grouped
             .Select(x =>
             {
-                var horas = HorasTrabalhadas(x.TipoCobranca, x.Quantidade, x.DuracaoMinutos);
+                var horas = x.Horas;
                 var margem = Math.Round(x.Margem, 2);
                 return new ServicoReceitaItem
                 {

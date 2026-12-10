@@ -13,7 +13,7 @@ namespace MicroERP.Api.Services;
 
 public sealed class SyncService : ISyncService
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISyncRepository _sync;
     private readonly IClienteService _clienteService;
     private readonly IClienteRepository _clienteRepository;
     private readonly IProdutoRepository _produtoRepository;
@@ -26,7 +26,7 @@ public sealed class SyncService : ISyncService
     private static readonly DateTime DataMinima = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public SyncService(
-        AppDbContext dbContext,
+        ISyncRepository sync,
         IClienteService clienteService,
         IClienteRepository clienteRepository,
         IProdutoRepository produtoRepository,
@@ -36,7 +36,7 @@ public sealed class SyncService : ISyncService
         IItemServicoRepository itemServicoRepository,
         ILogger<SyncService> logger)
     {
-        _dbContext = dbContext;
+        _sync = sync;
         _clienteService = clienteService;
         _clienteRepository = clienteRepository;
         _produtoRepository = produtoRepository;
@@ -60,72 +60,23 @@ public sealed class SyncService : ISyncService
         var incremental = ultimaSincronizacao.HasValue;
         var desde = incremental ? DesdeComMargem(ultimaSincronizacao!.Value) : DateTime.MinValue;
 
-        var clientes = await _dbContext.Clientes
-            .AsNoTracking()
-            .Where(c => c.EmpresaId == empresaId && c.DeletedAt == null && c.UpdatedAt > desde)
-            .OrderBy(c => c.Nome)
-            .Select(c => new ClienteResponse
-            {
-                Id = c.Id,
-                Uuid = c.Uuid.ToString(),
-                Nome = c.Nome,
-                Telefone = c.Telefone,
-                Cpf = c.Cpf,
-                CreatedAt = c.CreatedAt,
-                UpdatedAt = c.UpdatedAt
-            })
-            .ToListAsync(cancellationToken);
+        var clientes = await _sync.ClientesDesdeAsync(empresaId, desde, cancellationToken);
 
         if (restringirDadosSensiveis)
         {
             foreach (var cliente in clientes) cliente.Cpf = DadosPessoais.MascararCpf(cliente.Cpf);
         }
 
-        var produtos = await _dbContext.Produtos
-            .AsNoTracking()
-            .Where(p => p.EmpresaId == empresaId && p.DeletedAt == null && p.UpdatedAt > desde)
-            .OrderBy(p => p.Nome)
-            .Select(p => new ProdutoResponse
-            {
-                Id = p.Id,
-                Uuid = p.Uuid.ToString(),
-                Nome = p.Nome,
-                Preco = p.Preco,
-                QuantidadeEstoque = p.QuantidadeEstoque,
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt
-            })
-            .ToListAsync(cancellationToken);
+        var produtos = await _sync.ProdutosDesdeAsync(empresaId, desde, cancellationToken);
 
-        var servicos = await _dbContext.Servicos
-            .AsNoTracking()
-            .Where(s => s.EmpresaId == empresaId && s.DeletedAt == null && s.UpdatedAt > desde)
-            .OrderBy(s => s.Descricao)
-            .Select(s => new ServicoResponse
-            {
-                Id = s.Id,
-                Uuid = s.Uuid.ToString(),
-                Descricao = s.Descricao,
-                TipoCobranca = s.TipoCobranca,
-                ValorHora = s.ValorHora,
-                ValorEmpreitada = s.ValorEmpreitada,
-                CreatedAt = s.CreatedAt,
-                UpdatedAt = s.UpdatedAt
-            })
-            .ToListAsync(cancellationToken);
+        var servicos = await _sync.ServicosDesdeAsync(empresaId, desde, cancellationToken);
 
         // Orcamentos atualizados desde a ultima sync (com itens) — o agente ve as
         // propostas em campo. Materializa e mapeia em memoria (nested + Uuid.ToString).
-        var orcamentosDb = await _dbContext.Orcamentos
-            .AsNoTracking()
-            .Where(o => o.EmpresaId == empresaId && o.DeletedAt == null && o.UpdatedAt > desde)
-            .Include(o => o.Cliente)
-            .Include(o => o.Itens)
-            .OrderBy(o => o.DataRegistro)
-            .ToListAsync(cancellationToken);
+        var orcamentosDb = await _sync.OrcamentosDesdeAsync(empresaId, desde, cancellationToken);
         // PAG-01: nome do cliente e rótulos dos itens, em lote (o mesmo mapeamento do web).
-        var rotulos = await OrcamentoRepository.CarregarRotulosAsync(
-            _dbContext, empresaId, orcamentosDb.SelectMany(o => o.Itens).Where(i => i.DeletedAt == null), cancellationToken);
+        var rotulos = await _sync.RotulosAsync(
+            empresaId, orcamentosDb.SelectMany(o => o.Itens).Where(i => i.DeletedAt == null), cancellationToken);
 
         var orcamentos = orcamentosDb
             .Select(o => OrcamentoService.MapResponse(o, rotulos, ocultarCusto: restringirDadosSensiveis))
@@ -133,36 +84,12 @@ public sealed class SyncService : ISyncService
 
         // Materiais sugeridos (kit) de todos os serviços da empresa — o agente
         // vê e adiciona em campo, offline. Achatado (servicoId, produtoId, qtd).
-        var sugeridos = await _dbContext.ServicoItemSugeridos
-            .AsNoTracking()
-            .Where(s => s.EmpresaId == empresaId)
-            .OrderBy(s => s.ServicoId)
-            .Select(s => new SyncSugeridoResponse
-            {
-                ServicoId = s.ServicoId,
-                ProdutoId = s.ProdutoId,
-                QuantidadePadrao = s.QuantidadePadrao,
-            })
-            .ToListAsync(cancellationToken);
+        var sugeridos = await _sync.SugeridosAsync(empresaId, cancellationToken);
 
         // Configuracao da empresa — o mobile precisa dela para saber o modo de
         // agenda (Flexivel/Fixa) e se controla estoque. Vai em toda Carga (nao
         // depende de UpdatedAt: e um unico registro pequeno e sempre relevante).
-        var configuracao = await _dbContext.Configuracoes
-            .AsNoTracking()
-            .Where(c => c.EmpresaId == empresaId)
-            .Select(c => new ConfiguracaoResponse
-            {
-                Id = c.Id,
-                TipoOperacao = c.TipoOperacao,
-                ModoAgendaAgente = c.ModoAgendaAgente,
-                ControlaEstoque = c.ControlaEstoque,
-                AgenteCadastraServico = c.AgenteCadastraServico,
-                EmpresaId = c.EmpresaId,
-                CreatedAt = c.CreatedAt,
-                UpdatedAt = c.UpdatedAt
-            })
-            .FirstOrDefaultAsync(cancellationToken)
+        var configuracao = await _sync.ConfiguracaoResponseAsync(empresaId, cancellationToken)
             ?? new ConfiguracaoResponse
             {
                 EmpresaId = empresaId,
@@ -178,18 +105,7 @@ public sealed class SyncService : ISyncService
         SyncRemovidosResponse? removidos = null;
         if (incremental)
         {
-            removidos = new SyncRemovidosResponse
-            {
-                Clientes = await _dbContext.Clientes.AsNoTracking()
-                    .Where(c => c.EmpresaId == empresaId && c.DeletedAt != null && c.UpdatedAt > desde)
-                    .Select(c => c.Id).ToListAsync(cancellationToken),
-                Produtos = await _dbContext.Produtos.AsNoTracking()
-                    .Where(p => p.EmpresaId == empresaId && p.DeletedAt != null && p.UpdatedAt > desde)
-                    .Select(p => p.Id).ToListAsync(cancellationToken),
-                Servicos = await _dbContext.Servicos.AsNoTracking()
-                    .Where(s => s.EmpresaId == empresaId && s.DeletedAt != null && s.UpdatedAt > desde)
-                    .Select(s => s.Id).ToListAsync(cancellationToken)
-            };
+            removidos = await _sync.RemovidosDesdeAsync(empresaId, desde, cancellationToken);
         }
 
         // Agenda e histórico do app no mesmo pedido da Carga, para funcionar offline
@@ -250,9 +166,7 @@ public sealed class SyncService : ISyncService
         var servicosImportados = 0;
         var atendimentosImportados = 0;
 
-        var config = await _dbContext.Configuracoes
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.EmpresaId == empresaId, cancellationToken);
+        var config = await _sync.ConfiguracaoAsync(empresaId, cancellationToken);
         // Default seguro: controla. Quando false, itens nao baixam nem validam estoque.
         var controlaEstoque = config?.ControlaEstoque ?? true;
         // Modo Fixa: o agente nao pode agendar (walk-in liberado). Enforcement de
@@ -283,11 +197,7 @@ public sealed class SyncService : ISyncService
             {
                 if (clienteRequest.Uuid is { } clienteUuid)
                 {
-                    var existente = await _dbContext.Clientes
-                        .AsNoTracking()
-                        .Where(c => c.Uuid == clienteUuid)
-                        .Select(c => new { c.Id, c.EmpresaId, c.DeletedAt })
-                        .FirstOrDefaultAsync(cancellationToken);
+                    var existente = await _sync.ClientePorUuidAsync(clienteUuid, cancellationToken);
 
                     if (existente is not null)
                     {
@@ -355,11 +265,7 @@ public sealed class SyncService : ISyncService
                     continue;
                 }
 
-                var existente = await _dbContext.Servicos
-                    .AsNoTracking()
-                    .Where(s => s.Uuid == servicoRequest.Uuid)
-                    .Select(s => new { s.Id, s.EmpresaId, s.DeletedAt })
-                    .FirstOrDefaultAsync(cancellationToken);
+                var existente = await _sync.ServicoPorUuidAsync(servicoRequest.Uuid, cancellationToken);
 
                 if (existente is not null)
                 {
@@ -413,7 +319,7 @@ public sealed class SyncService : ISyncService
                     UpdatedAt = agoraServico
                 };
                 await _servicoRepository.AddAsync(servico, cancellationToken);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await _sync.SaveChangesAsync(cancellationToken);
 
                 servicosImportados++;
                 servicosSincronizados.Add(servicoRequest.Uuid);
@@ -421,7 +327,7 @@ public sealed class SyncService : ISyncService
             }
             catch (Exception ex)
             {
-                _dbContext.ChangeTracker.Clear();
+                _sync.LimparRastreamento();
                 _logger.LogError(ex, "Falha ao importar servico {Uuid} na Descarga.", servicoRequest.Uuid);
                 Recusar(servicoRequest.Uuid, rotuloServico, "erro interno ao gravar.");
             }
@@ -444,20 +350,16 @@ public sealed class SyncService : ISyncService
                 Recusar(null, rotulo, "identificador inválido.");
                 continue;
             }
-            await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var tx = await _sync.BeginTransactionAsync(cancellationToken);
             try
             {
                 // Verifica se já foi sincronizado pelo Uuid
-                var existente = await _dbContext.Atendimentos
-                    .AsNoTracking()
-                    .Where(a => a.Uuid == atendimentoRequest.Uuid)
-                    .Select(a => new { a.EmpresaId })
-                    .FirstOrDefaultAsync(cancellationToken);
+                var empresaDoExistente = await _sync.EmpresaDoAtendimentoAsync(atendimentoRequest.Uuid, cancellationToken);
 
-                if (existente is not null)
+                if (empresaDoExistente is { } empresaDoUuid)
                 {
                     await tx.RollbackAsync(cancellationToken);
-                    if (existente.EmpresaId == empresaId)
+                    if (empresaDoUuid == empresaId)
                     {
                         atendimentosSincronizados.Add(atendimentoRequest.Uuid);
                     }
@@ -485,11 +387,7 @@ public sealed class SyncService : ISyncService
                 {
                     clienteId = clienteIdPorUuid.TryGetValue(clienteUuidRef, out var mapeado)
                         ? mapeado
-                        : await _dbContext.Clientes
-                            .AsNoTracking()
-                            .Where(c => c.Uuid == clienteUuidRef && c.EmpresaId == empresaId && c.DeletedAt == null)
-                            .Select(c => (long?)c.Id)
-                            .FirstOrDefaultAsync(cancellationToken);
+                        : await _sync.ClienteIdAsync(empresaId, clienteUuidRef, cancellationToken);
                 }
 
                 var cliente = clienteId is { } idCliente
@@ -511,7 +409,7 @@ public sealed class SyncService : ISyncService
                     await tx.RollbackAsync(cancellationToken);
                     // Descarta alteracoes rastreadas (nenhuma esperada aqui) para nao
                     // vazarem no SaveChanges do proximo atendimento da leva.
-                    _dbContext.ChangeTracker.Clear();
+                    _sync.LimparRastreamento();
                     foreach (var falha in falhas) Recusar(atendimentoRequest.Uuid, rotulo, falha);
                     continue;
                 }
@@ -536,7 +434,7 @@ public sealed class SyncService : ISyncService
                     + atendimento.ItensServico.Sum(i => i.Subtotal);
 
                 await _atendimentoRepository.AddAsync(atendimento, cancellationToken);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await _sync.SaveChangesAsync(cancellationToken);
                 await tx.CommitAsync(cancellationToken);
                 atendimentosImportados++;
                 atendimentosSincronizados.Add(atendimentoRequest.Uuid);
@@ -546,13 +444,13 @@ public sealed class SyncService : ISyncService
                 // Outra venda gravou o mesmo produto antes: nada foi salvo e o
                 // atendimento continua pendente no device, que reenvia depois.
                 await tx.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
+                _sync.LimparRastreamento();
                 Recusar(atendimentoRequest.Uuid, rotulo, "o estoque de um produto mudou durante o envio; o app tenta de novo na próxima sincronização.");
             }
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
+                _sync.LimparRastreamento();
                 _logger.LogError(ex, "Falha ao importar atendimento {Uuid} na Descarga.", atendimentoRequest.Uuid);
                 Recusar(atendimentoRequest.Uuid, rotulo, "erro interno ao gravar.");
             }
@@ -569,16 +467,12 @@ public sealed class SyncService : ISyncService
                 continue;
             }
             var rotulo = $"Atendimento '{conclusao.Uuid}'";
-            await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var tx = await _sync.BeginTransactionAsync(cancellationToken);
             try
             {
                 // CARGA-01: segura o atendimento antes de ler. Uma alteração do Dono no
                 // mesmo instante espera o commit, e a conclusão lê o que ela gravou.
-                await TravaAtendimento.TravarLinhaAsync(_dbContext, empresaId, conclusao.Uuid, cancellationToken);
-                var atendimento = await _dbContext.Atendimentos
-                    .Include(a => a.ItensProduto)
-                    .Include(a => a.ItensServico)
-                    .FirstOrDefaultAsync(a => a.Uuid == conclusao.Uuid && a.EmpresaId == empresaId && a.DeletedAt == null, cancellationToken);
+                var atendimento = await _sync.AtendimentoParaConcluirAsync(empresaId, conclusao.Uuid, cancellationToken);
 
                 var falhas = new List<string>();
                 if (atendimento is null)
@@ -603,7 +497,7 @@ public sealed class SyncService : ISyncService
                     if (jaAplicada)
                     {
                         await tx.RollbackAsync(cancellationToken);
-                        _dbContext.ChangeTracker.Clear();
+                        _sync.LimparRastreamento();
                         conclusoesSincronizadas.Add(conclusao.Uuid);
                         continue;
                     }
@@ -625,7 +519,7 @@ public sealed class SyncService : ISyncService
                 if (falhas.Count > 0)
                 {
                     await tx.RollbackAsync(cancellationToken);
-                    _dbContext.ChangeTracker.Clear();
+                    _sync.LimparRastreamento();
                     foreach (var falha in falhas) Recusar(conclusao.Uuid, rotulo, falha);
                     continue;
                 }
@@ -633,7 +527,10 @@ public sealed class SyncService : ISyncService
                 var agora = DateTime.UtcNow;
                 // Cancelado no app: devolve o que os itens ja lancados (ex.: pelo Dono) baixaram.
                 if (conclusao.Status == StatusAtendimento.Cancelado)
+                {
                     await EstoqueDosItens.DevolverAsync(atendimento!.ItensProduto, empresaId, _produtoRepository, cancellationToken);
+                    atendimento.LimparRecebimento();
+                }
                 AdicionarItens(atendimento!, conclusao.ItensProduto, itens!, baixarEstoque, agora);
                 atendimento!.Status = conclusao.Status;
                 atendimento.UpdatedAt = agora;
@@ -641,7 +538,7 @@ public sealed class SyncService : ISyncService
                     + atendimento.ItensServico.Where(i => i.DeletedAt == null).Sum(i => i.Subtotal);
                 atendimento.CustoTotal = atendimento.ItensProduto.Where(i => i.DeletedAt == null).Sum(i => i.Custo ?? 0m);
 
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await _sync.SaveChangesAsync(cancellationToken);
                 await tx.CommitAsync(cancellationToken);
                 conclusoesImportadas++;
                 conclusoesSincronizadas.Add(conclusao.Uuid);
@@ -651,13 +548,13 @@ public sealed class SyncService : ISyncService
                 // Outra venda gravou o mesmo produto antes: nada foi salvo e o
                 // atendimento continua pendente no device, que reenvia depois.
                 await tx.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
+                _sync.LimparRastreamento();
                 Recusar(conclusao.Uuid, rotulo, "o estoque de um produto mudou durante o envio; o app tenta de novo na próxima sincronização.");
             }
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
+                _sync.LimparRastreamento();
                 _logger.LogError(ex, "Falha ao concluir atendimento {Uuid} na Descarga.", conclusao.Uuid);
                 Recusar(conclusao.Uuid, rotulo, "erro interno ao gravar.");
             }
@@ -777,11 +674,7 @@ public sealed class SyncService : ISyncService
             {
                 servicoId = servicoIdPorUuid.TryGetValue(servicoUuidRef, out var mapeado)
                     ? mapeado
-                    : await _dbContext.Servicos
-                        .AsNoTracking()
-                        .Where(s => s.Uuid == servicoUuidRef && s.EmpresaId == empresaId && s.DeletedAt == null)
-                        .Select(s => (long?)s.Id)
-                        .FirstOrDefaultAsync(cancellationToken);
+                    : await _sync.ServicoIdAsync(empresaId, servicoUuidRef, cancellationToken);
             }
 
             if (servicoId is not { } idServico)
@@ -870,6 +763,7 @@ public sealed class SyncService : ISyncService
                 Quantidade = itemServico.Quantidade,
                 PrecoUnitario = preco,
                 Subtotal = empreitada ? preco : itemServico.Quantidade * preco,
+                TipoCobranca = servico.TipoCobranca,
                 CreatedAt = agora,
                 UpdatedAt = agora
             });

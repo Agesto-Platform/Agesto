@@ -52,13 +52,23 @@ export function Recebimento({ atendimento: a }: { atendimento: Atendimento }) {
   }
 
   if (a.pagoEm) {
+    const recebido = a.valorRecebido ?? a.valorTotal
+    // Item mudou depois do recebimento (E2E-11): mostra quanto falta ou sobra.
+    const diferenca = Math.round((a.valorTotal - recebido) * 100) / 100
     return (
       <section className="recebimento pago" aria-label="Recebimento">
         <div>
           <b>Recebido em {dataBr(a.pagoEm)}</b>
           <span>
-            {rotuloRecebimento(a.formaPagamento)} · {brl(a.valorTotal)}
+            {rotuloRecebimento(a.formaPagamento)} · {brl(recebido)}
           </span>
+          {diferenca !== 0 && (
+            <span className="recebimento-diferenca" role="status">
+              {diferenca > 0
+                ? `O total subiu para ${brl(a.valorTotal)} depois do recebimento: faltam ${brl(diferenca)}.`
+                : `O total caiu para ${brl(a.valorTotal)} depois do recebimento: ${brl(-diferenca)} a mais recebido.`}
+            </span>
+          )}
         </div>
         <Button size="sm" variant="ghost" onClick={() => void salvar({ pagoEm: null, forma: null })} disabled={registrar.isPending}>
           Voltar para a receber
@@ -74,14 +84,14 @@ export function Recebimento({ atendimento: a }: { atendimento: Atendimento }) {
         <span>Quando o cliente pagar, registre aqui a data e a forma.</span>
       </div>
       <div className="recebimento-form">
-        <TextField label="Pago em" type="date" value={pagoEm} onChange={setPagoEm} required />
+        <TextField label="Pago em" type="date" value={pagoEm} onChange={setPagoEm} max={hojeIso()} required />
         <SelectField<FormaRecebimento> label="Forma" value={forma} onChange={setForma} options={FORMAS_RECEBIMENTO} />
         <Button
           variant="primary"
           size="sm"
           icon="check"
           onClick={() => void salvar({ pagoEm, forma })}
-          disabled={registrar.isPending || !pagoEm}
+          disabled={registrar.isPending || !pagoEm || pagoEm > hojeIso()}
         >
           {registrar.isPending ? 'Salvando…' : 'Registrar recebimento'}
         </Button>

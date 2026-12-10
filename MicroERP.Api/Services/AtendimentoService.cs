@@ -97,8 +97,7 @@ public sealed class AtendimentoService : IAtendimentoService
 
         if (request.PagoEm is null)
         {
-            atendimento.PagoEm = null;
-            atendimento.FormaPagamento = null;
+            atendimento.LimparRecebimento();
         }
         else
         {
@@ -106,8 +105,12 @@ public sealed class AtendimentoService : IAtendimentoService
                 throw new ArgumentException("Atendimento cancelado não recebe pagamento.");
             if (request.Forma is null)
                 throw new ArgumentException("Informe a forma de pagamento.");
+            // Recebimento é algo que já aconteceu: data futura é erro de digitação (E2E-11).
+            if (request.PagoEm > FusoBrasilia.DiaLocal(_relogio.GetUtcNow().UtcDateTime))
+                throw new ArgumentException("A data do recebimento não pode ser depois de hoje.");
             atendimento.PagoEm = request.PagoEm;
             atendimento.FormaPagamento = request.Forma;
+            atendimento.ValorRecebido = atendimento.ValorTotal;
         }
         atendimento.UpdatedAt = DateTime.UtcNow;
         await _atendimentoRepository.SaveChangesAsync(cancellationToken);
@@ -216,6 +219,9 @@ public sealed class AtendimentoService : IAtendimentoService
                 await EstoqueDosItens.BaixarAsync(itens, empresaId, _produtoRepository, cancellationToken);
         }
 
+        // Cancelado não fica como pago (E2E-11).
+        if (cancelando)
+            atendimento.LimparRecebimento();
         atendimento.Status = request.Status;
         atendimento.DataAgendada = request.DataAgendada;
         atendimento.UpdatedAt = DateTime.UtcNow;
@@ -334,6 +340,7 @@ public sealed class AtendimentoService : IAtendimentoService
             CustoTotal = atendimento.CustoTotal,
             Margem = atendimento.ValorTotal - atendimento.CustoTotal,
             PagoEm = atendimento.PagoEm,
+            ValorRecebido = atendimento.ValorRecebido,
             FormaPagamento = atendimento.FormaPagamento,
             ClienteId = atendimento.ClienteId,
             UsuarioId = atendimento.UsuarioId,
