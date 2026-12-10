@@ -317,6 +317,8 @@ builder.Services.AddHsts(options =>
     options.IncludeSubDomains = true;
 });
 
+builder.Services.AddCompressaoDeRespostas();
+
 // SELECT 1 em vez de só abrir conexão: gera atividade real no banco, o que
 // também evita a pausa por inatividade do Supabase Free (DEC-30, DEC-32).
 builder.Services.AddHealthChecks()
@@ -357,6 +359,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
+app.UseCompressaoDeRespostas();
 app.UseHttpsRedirection();
 app.UseCors("Web");
 app.UseAuthentication();
