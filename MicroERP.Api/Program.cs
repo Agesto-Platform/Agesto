@@ -319,6 +319,13 @@ builder.Services.AddHsts(options =>
 
 builder.Services.AddCompressaoDeRespostas();
 
+// Aquecimento depois do deploy (KAN-116): as rotas principais rodam uma vez antes de
+// o /health liberar a instância nova para o tráfego.
+var aquecimento = builder.Configuration.GetSection(AquecimentoOptions.Secao).Get<AquecimentoOptions>() ?? new AquecimentoOptions();
+builder.Services.AddSingleton(sp => new EstadoDoAquecimento(sp.GetRequiredService<TimeProvider>(), aquecimento));
+if (aquecimento.Ativo)
+    builder.Services.AddHostedService<AquecimentoWorker>();
+
 // SELECT 1 em vez de só abrir conexão: gera atividade real no banco, o que
 // também evita a pausa por inatividade do Supabase Free (DEC-30, DEC-32).
 builder.Services.AddHealthChecks()
@@ -326,7 +333,8 @@ builder.Services.AddHealthChecks()
     {
         await db.Database.ExecuteSqlRawAsync("SELECT 1", ct);
         return true;
-    });
+    })
+    .AddCheck<AquecimentoHealthCheck>("aquecimento");
 
 var app = builder.Build();
 
