@@ -97,8 +97,7 @@ public sealed class AtendimentoService : IAtendimentoService
 
         if (request.PagoEm is null)
         {
-            atendimento.PagoEm = null;
-            atendimento.FormaPagamento = null;
+            atendimento.LimparRecebimento();
         }
         else
         {
@@ -106,8 +105,12 @@ public sealed class AtendimentoService : IAtendimentoService
                 throw new ArgumentException("Atendimento cancelado não recebe pagamento.");
             if (request.Forma is null)
                 throw new ArgumentException("Informe a forma de pagamento.");
+            // Recebimento é algo que já aconteceu: data futura é erro de digitação (E2E-11).
+            if (request.PagoEm > FusoBrasilia.DiaLocal(_relogio.GetUtcNow().UtcDateTime))
+                throw new ArgumentException("A data do recebimento não pode ser depois de hoje.");
             atendimento.PagoEm = request.PagoEm;
             atendimento.FormaPagamento = request.Forma;
+            atendimento.ValorRecebido = atendimento.ValorTotal;
         }
         atendimento.UpdatedAt = DateTime.UtcNow;
         await _atendimentoRepository.SaveChangesAsync(cancellationToken);
@@ -192,6 +195,8 @@ public sealed class AtendimentoService : IAtendimentoService
 
     public async Task<AtendimentoResponse> UpdateAsync(long empresaId, long id, AtendimentoUpdateRequest request, CancellationToken cancellationToken)
     {
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, id, cancellationToken);
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
@@ -214,11 +219,15 @@ public sealed class AtendimentoService : IAtendimentoService
                 await EstoqueDosItens.BaixarAsync(itens, empresaId, _produtoRepository, cancellationToken);
         }
 
+        // Cancelado não fica como pago (E2E-11).
+        if (cancelando)
+            atendimento.LimparRecebimento();
         atendimento.Status = request.Status;
         atendimento.DataAgendada = request.DataAgendada;
         atendimento.UpdatedAt = DateTime.UtcNow;
 
         await _atendimentoRepository.SaveChangesAsync(cancellationToken);
+        await trava.ConfirmarAsync(cancellationToken);
 
         var cliente = await _clienteRepository.GetByIdAsync(empresaId, atendimento.ClienteId, false, cancellationToken);
         return MapResponse(atendimento, null, cliente);
@@ -226,6 +235,8 @@ public sealed class AtendimentoService : IAtendimentoService
 
     public async Task DeleteAsync(long empresaId, long id, CancellationToken cancellationToken)
     {
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, id, cancellationToken);
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
@@ -246,6 +257,7 @@ public sealed class AtendimentoService : IAtendimentoService
         atendimento.DeletedAt = now;
 
         await _atendimentoRepository.SaveChangesAsync(cancellationToken);
+        await trava.ConfirmarAsync(cancellationToken);
     }
 
     // Descrição curta do atendimento: o primeiro serviço, senão o primeiro produto.
@@ -328,6 +340,7 @@ public sealed class AtendimentoService : IAtendimentoService
             CustoTotal = atendimento.CustoTotal,
             Margem = atendimento.ValorTotal - atendimento.CustoTotal,
             PagoEm = atendimento.PagoEm,
+            ValorRecebido = atendimento.ValorRecebido,
             FormaPagamento = atendimento.FormaPagamento,
             ClienteId = atendimento.ClienteId,
             UsuarioId = atendimento.UsuarioId,

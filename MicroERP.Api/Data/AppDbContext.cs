@@ -286,6 +286,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ValorTotal).HasColumnType("decimal(12,2)").IsRequired();
             entity.Property(e => e.CustoTotal).HasColumnType("decimal(12,2)").IsRequired();
             entity.Property(e => e.FormaPagamento).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.ValorRecebido).HasColumnType("decimal(12,2)");
             entity.Property(e => e.DataRegistro).IsRequired();
             entity.HasIndex(e => e.Uuid).IsUnique();
             entity.HasIndex(e => e.EmpresaId);
@@ -321,6 +322,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ItemServico>(entity =>
         {
             entity.Property(e => e.Uuid).IsRequired();
+            entity.Property(e => e.TipoCobranca).HasConversion<string>().HasMaxLength(20).IsRequired();
             entity.Property(e => e.PrecoUnitario).HasColumnType("decimal(12,2)").IsRequired();
             entity.Property(e => e.Subtotal).HasColumnType("decimal(12,2)").IsRequired();
             entity.HasIndex(e => e.Uuid).IsUnique();

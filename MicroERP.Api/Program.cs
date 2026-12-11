@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using MicroERP.Api.Authorization;
 using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Repositories;
 using MicroERP.Api.Repositories.Interfaces;
 using MicroERP.Api.Services;
@@ -23,9 +24,18 @@ var builder = WebApplication.CreateBuilder(args);
 // do sync tem limite próprio no controller.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
 
-builder.Services.AddControllers()
+// SEG-01: rotas autenticadas exigem o aceite da versão vigente dos termos.
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<TermosPendentesFilter>();
+        // SEG-06: data sem fuso na URL vale como UTC.
+        options.ModelBinderProviders.Insert(0, new DataUtcModelBinderProvider());
+    })
     .ConfigureApiBehaviorOptions(options =>
     {
+        // SEG-06: NotFound(), Forbid() e afins sem corpo saem no envelope (UseRespostasDeErro),
+        // não como ProblemDetails.
+        options.SuppressMapClientErrors = true;
         options.InvalidModelStateResponseFactory = context =>
         {
             var errors = context.ModelState.Values
@@ -42,16 +52,26 @@ builder.Services.AddControllers()
         };
     })
     .AddJsonOptions(options =>
-        options.JsonSerializerOptions.Converters.Add(
-            new System.Text.Json.Serialization.JsonStringEnumConverter()));
+    {
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        // SEG-06: data sem fuso no corpo vale como UTC.
+        options.JsonSerializerOptions.Converters.Add(new DataUtcJsonConverter());
+    });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// PERF-01: teto no pool de conexões, abaixo do limite do pooler do Supabase.
+// Database__MaxPoolSize muda o teto; "Maximum Pool Size" na connection string vence.
+var connectionString = ConexaoBanco.LimitarPool(
+    builder.Configuration.GetConnectionString("DefaultConnection"),
+    builder.Configuration.GetValue("Database:MaxPoolSize", ConexaoBanco.MaxPoolSizePadrao));
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITentativasDeLogin, TentativasDeLogin>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IClienteRepository, ClienteRepository>();
 builder.Services.AddScoped<IClienteService, ClienteService>();
@@ -71,6 +91,7 @@ builder.Services.AddScoped<IConfiguracaoRepository, ConfiguracaoRepository>();
 builder.Services.AddScoped<IConfiguracaoService, ConfiguracaoService>();
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
+builder.Services.AddScoped<ISyncRepository, SyncRepository>();
 builder.Services.AddScoped<ISyncService, SyncService>();
 builder.Services.AddScoped<IMetricasRepository, MetricasRepository>();
 builder.Services.AddScoped<IMetricasService, MetricasService>();
@@ -171,10 +192,14 @@ builder.Services.AddAuthentication(options =>
             OnTokenValidated = async context =>
             {
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                if (!await TokenRevalidator.IsValidAsync(db, context.Principal!, context.HttpContext.RequestAborted))
+                var sessao = await TokenRevalidator.RevalidarAsync(db, context.Principal!, context.HttpContext.RequestAborted);
+                if (sessao is null)
                 {
                     context.Fail("Sessao revogada.");
+                    return;
                 }
+                // SEG-01: marca quem ainda não aceitou os termos vigentes; o filtro barra com 428.
+                TermosAceitos.MarcarSePendente(context.Principal!, sessao, builder.Configuration);
             }
         };
     })
@@ -292,6 +317,8 @@ builder.Services.AddHsts(options =>
     options.IncludeSubDomains = true;
 });
 
+builder.Services.AddCompressaoDeRespostas();
+
 // SELECT 1 em vez de só abrir conexão: gera atividade real no banco, o que
 // também evita a pausa por inatividade do Supabase Free (DEC-30, DEC-32).
 builder.Services.AddHealthChecks()
@@ -305,6 +332,9 @@ var app = builder.Build();
 
 app.Logger.LogInformation("CORS liberado para: {Origins}",
     allowedOrigins.Length > 0 ? string.Join(", ", allowedOrigins) : "(nenhuma origem)");
+
+// SEG-06: todo erro no envelope ApiResponse, inclusive exceção e resposta sem corpo.
+app.UseRespostasDeErro();
 
 app.UseForwardedHeaders();
 
@@ -329,6 +359,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
+app.UseCompressaoDeRespostas();
 app.UseHttpsRedirection();
 app.UseCors("Web");
 app.UseAuthentication();

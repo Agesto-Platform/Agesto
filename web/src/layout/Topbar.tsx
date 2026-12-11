@@ -42,10 +42,14 @@ export function Topbar({
         <Icon name="menu" />
       </button>
       <div className="crumbs">
+        {/* abaixo de 480px o grupo some e fica só o nome da tela (agesto.css) */}
         {page.grupo && (
-          <>
-            {page.grupo} <span aria-hidden="true">/</span>{' '}
-          </>
+          <span className="crumbs-grupo">
+            {page.grupo}{' '}
+            <span className="sep" aria-hidden="true">
+              /
+            </span>{' '}
+          </span>
         )}
         <b>{page.label}</b>
       </div>

@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [deveTrocarSenha, setDeve] = useState<boolean>(() => user !== null && getDeveTrocarSenha())
   const [termos, setTermos] = useState<Termos | null>(() => (user !== null ? getTermosPendentes() : null))
 
-  const login = useCallback(async (email: string, senha: string) => {
+  const login = useCallback(async (email: string, senha: string, manter = true) => {
     const res = await api.post<AuthResponse>('/api/auth/login', { email, senha })
     const claims = decodeJwt(res.token)
     // Painel é só do Dono: Agente (ou token sem perfil) não entra.
@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // Zera o cache para não reaproveitar dados de outro usuário.
     queryClient.clear()
-    setToken(res.token)
+    setToken(res.token, manter)
     setDeveTrocarSenha(res.deveTrocarSenha === true)
     setDeve(res.deveTrocarSenha === true)
     const pendentes = res.deveAceitarTermos && res.termos ? res.termos : null
@@ -75,6 +75,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [termos])
 
   const logout = useCallback(() => {
+    // SEG-03: encerra a sessão também na API. Sem rede ou com o token já vencido,
+    // sai do mesmo jeito; o pedido leva o token antes de ele ser apagado abaixo.
+    if (getToken()) void api.post<null>('/api/auth/sair', null).catch(() => undefined)
     clearToken()
     queryClient.clear()
     setDeve(false)

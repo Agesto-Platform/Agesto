@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { Badge, Button, DataTable, Drawer, PageHead, Seg, SelectField, useToast, type Column } from '../components/ui'
+import { Badge, Button, DataTable, Drawer, Empty, PageHead, Seg, SelectField, useToast, type Column } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { dataCurta, hora } from '../lib/format'
 import type { StatusTicket, Ticket } from '../types/api'
@@ -155,6 +155,19 @@ export function AdminSuportePage() {
           isSelected={(t) => t.id === abertoId}
           empty={{ title: 'Nenhum chamado', text: 'Os chamados que os Donos abrirem aparecem aqui.', icon: 'help' }}
         />
+        {/* API fora: sem isto a tabela ficava sem linhas e sem mensagem */}
+        {lista.isError && (
+          <div role="alert">
+            <Empty icon="alert" title="Não foi possível carregar os chamados">
+              {lista.error instanceof ApiError ? lista.error.message : 'Confira a conexão e tente de novo.'}
+              <span style={{ display: 'block', marginTop: 10 }}>
+                <Button size="sm" onClick={() => lista.refetch()} disabled={lista.isFetching}>
+                  {lista.isFetching ? 'Tentando…' : 'Tentar de novo'}
+                </Button>
+              </span>
+            </Empty>
+          </div>
+        )}
       </section>
 
       <Drawer

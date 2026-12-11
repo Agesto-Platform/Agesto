@@ -10,4 +10,6 @@ public interface IAuthService
     Task<AuthResponse?> LoginAsync(AuthLoginRequest request, CancellationToken cancellationToken);
     Task<AuthResponse> TrocarSenhaAsync(long usuarioId, TrocarSenhaRequest request, CancellationToken cancellationToken);
     Task AceitarTermosAsync(long usuarioId, AceitarTermosRequest request, CancellationToken cancellationToken);
+    /// <summary>Sair (SEG-03): invalida todos os tokens do usuário.</summary>
+    Task EncerrarSessoesAsync(long usuarioId, CancellationToken cancellationToken);
 }

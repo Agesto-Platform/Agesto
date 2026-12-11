@@ -57,7 +57,7 @@
 | 08/12 | Manual do usuário curto para o Dono e o agente (KAN-44) | L4 | Done (PR #230, release #231, 23/11/2026; the PRs cite the old key KAN-42). Public page `/manual` on the web, text only, in Portuguese; opened from "Ajuda" and "Precisa de ajuda?" in the panel, from the Suporte tab, and from the app's "Mais" tab through `App__UrlManual` (set on Render on 23/11/2026; reaches phones only in the next APK). Prints as PDF for the pilot training |
 | 12/12 | Controle de assinatura: quem pagou e quem está em atraso | L5 | Feito (PR #184, release #185, 13/11; DEC-58): pagamento registrado no superadmin, bloqueio manual e automático após 10 dias de carência, aviso ao Dono e trava de licenças. Desfazer o último pagamento registrado por engano: PR #188, release #189 (13/11). Migrations `AddAssinatura` e `AddRecebimentoEDesfazerPagamento` aplicadas no Supabase |
 | 12/11 | Página de apresentação com preço, termos, download e contato | L4 | Feito (PR #172, release #173, 12/11; `/conheca` no PR #174, release #175, 13/11; testado pelo Davi): página de venda na raiz do web, com assinatura de R$ 49,90 (Dono e 1 funcionário) e R$ 19,90 por funcionário a mais; pagamento por cartão, boleto ou Pix, combinado no contato (DEC-57) |
-| 10/11 | IA: relatório de insights e chat do painel Agente (DEC-21), fora do escopo do lançamento | Extra | Feito (PRs #126 a #130, 10/11); chave `Insights__AnthropicApiKey` no Render. Update 23/11/2026: phase 1 of the AI expansion (KAN-60; the PRs cite the old key KAN-77) in production since 24/11/2026 (PR #232, release #233) and tested by Davi with the real AI: read-only queries on demand and WhatsApp drafts (see DEC-21). Phases 2 (actions with confirmation) and 3 (proactive summaries and alerts) wait for Davi |
+| 10/11 | IA: relatório de insights e chat do painel Agente (DEC-21), fora do escopo do lançamento | Extra | Feito (PRs #126 a #130, 10/11); chave `Insights__AnthropicApiKey` no Render. Update 23/11/2026: phase 1 of the AI expansion (KAN-60; the PRs cite the old key KAN-77) in production since 24/11/2026 (PR #232, release #233) and tested by Davi with the real AI: read-only queries on demand and WhatsApp drafts (see DEC-21). Phases 2 (actions with confirmation) and 3 (proactive summaries and alerts) wait for Davi. Update 24/11/2026: phase 2 decided (DEC-63, KAN-97): the Agente proposes completing, cancelling, rescheduling or reassigning a pending job, and only the Dono's click on the card writes it; in review on branch `feature/KAN-97-ia-fase-2-acoes`. Phase 3 still waits for Davi |
 | 10/11 | Área de superadmin em `/admin`: empresas, usuários, equipe e auditoria (DEC-52) | Extra | Feito (PR #131, release #132, 10/11); primeiro admin criado |
 | — | Superadmin: bloqueio por conta no login de admin e verificação em duas etapas (DEC-52) | Extra | Feito (PR #182, release #183, 13/11): 5 senhas erradas bloqueiam 15 min; código de 6 dígitos por email no login. Migration `AddAdminLoginSeguro` aplicada no Supabase |
 | — | Senha provisória derrubar as sessões já abertas do usuário (DEC-50, DEC-52, DEC-53) | Extra | Done (KAN-31): in production since 24/11/2026 (PR #236, release #237) and tested by Davi; redone from PR #155, which was closed. Also covers the password set by the Dono and by the team. Migration `AddUsuarioVersaoSessao` applied on Supabase on 24/11/2026 |
@@ -90,6 +90,24 @@
 | 12/12 | Redesign do web (DEC-51): em `main` desde 25/10; falta o acabamento final | L6 | Em andamento. Update 17/11/2026: the Azul petróleo palette on the web (PR #201) and the app redesign with the Petróleo palette and the Geist font (PR #202) were merged straight into `main` and reached `develop` through PR #213 |
 | 12/12 | Supabase Pro antes do lançamento (DEC-49) | L2 | A fazer. Conferido em 13/11: organização no plano Free, que não tem backup diário; banco com 12 MB |
 | 12/12 | APK de produção no link de download e última promoção para a `main` | L3 | A fazer |
+
+---
+
+## Load test of 10/12/2026: recommendations
+
+> Local load test with the limits of Render Free (API with 0.1 CPU and 512 MB) and Supabase Free, in two runs: 1 Agente per empresa and 5 Agentes per empresa (local report by Davi, outside the repository). The bottleneck was always the API CPU; the database stayed far from its limits and there were no errors, only slowness. Capacity with headroom after KAN-114: about 50 empresas using the system at the same time, that is ~200 solo empresas or ~150 with 5 Agentes, assuming 1 in 10 active at peak. Every item is a proposal; Davi decides if and when.
+
+| # | Recommendation | Jira | Status |
+|---|---|---|---|
+| R1 | EF Core log at `Warning`: logging every SQL command took ~45% of the API CPU | KAN-114 | Done: in production since 10/12/2026 (PR #271, release #272) |
+| R2 | Compress API responses with gzip at the fastest level, except `/api/auth` and `/api/admin/auth`: the app's Carga goes from 104 KB to 12.6 KB. Brotli left out because it cost 20% to 28% of throughput at 0.1 CPU | KAN-114 | Done: in production since 10/12/2026 (PR #271, release #272); not yet checked in production |
+| R3 | Check in Cloudflare that the `agesto-keepalive` Worker is running | KAN-115 | To do |
+| R4 | Cut the 3 to 5 minutes of slowness after each deploy: warm up the main routes and test ReadyToRun | KAN-116 | To do |
+| R5 | Deploy outside business hours and do not sign out every session at once (10 logins at the same time took ~27 s) | KAN-117 | To do |
+| R6 | Every month, read outbound traffic and hours on Render, database size on Supabase and API CPU | KAN-118 | To do, during the pilot |
+| R7 | Paid Render plan (Starter) for the launch: 5 times more CPU and no sleep; the gain was not measured | KAN-12 | To do; test numbers added to the card |
+| R8 | Run the test again with the app's real behaviour, on Linux with 0.1 CPU, and measure database→API traffic | KAN-119 | To do, before the launch |
+| R9 | Limit the date window or add an index to the dashboard's "last sale per product" query (grew from ~1.2 ms to 17–25 ms with 3 times more jobs) | KAN-120 | To do, when the database has ~1 year of data |
 
 ---
 
@@ -452,6 +470,15 @@ Tracking local (Jira offline); numeração `mob-0x`.
 | Comprovante do serviço | Fotos de antes e depois e assinatura do cliente no app, mesmo offline; fila de envio de fotos separada da sincronização atual; Supabase Storage com bucket privado e envio autorizado pela API; PDF no app enviado pelo WhatsApp | G | Depende do primeiro `eas build` (câmera, arquivos, assinatura e PDF são módulos nativos), do Supabase Pro (o Free tem pouco espaço e tráfego para fotos) e da política de privacidade revisada (fotos e assinatura são dados pessoais) |
 
 Ordem sugerida, se o Davi aprovar: Pix e garantia; lembrete de manutenção; aceite do orçamento por link; resumo diário por email; produtividade por técnico; avaliação; comprovante com fotos e assinatura por último.
+
+### Future plan: public showcase (Vitrine) and reviews — DEC-62 (27/11/2026)
+
+> Decided by Diego as a future plan, with no date and out of the launch scope. It sets the direction for the "Avaliação depois do serviço" idea above.
+
+1. **Several links per user** (prerequisite): one login with links to more than one company, a profile per link and a company choice at sign-in. Needs its own decision and migration before the items below. Effort: G.
+2. **Account type** Empresa / Autônomo on the company. Effort: P.
+3. **Reviews of completed jobs**: one review per completed atendimento, company rating as a weighted average (recent reviews count more), shown from about 5 reviews; internal rating per agent only for the Dono. Effort: M.
+4. **Vitrine**: public page with the services the Dono chooses to show (optional "a partir de R$"), area served and rating; the Autônomo also shows name and photo; filter by account type. Effort: G.
 
 ---
 

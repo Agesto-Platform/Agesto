@@ -38,12 +38,7 @@ public sealed class ServicoService : IServicoService
 
     public async Task<ServicoResponse> CreateAsync(long empresaId, ServicoCreateRequest request, CancellationToken cancellationToken)
     {
-
-        if (request.TipoCobranca == TipoCobranca.Empreitada && request.ValorEmpreitada is null)
-            throw new ArgumentException("ValorEmpreitada é obrigatório para TipoCobranca Empreitada.");
-
-        if (request.TipoCobranca == TipoCobranca.PorHora && request.ValorHora is null)
-            throw new ArgumentException("ValorHora obrigatório para cobrança por Hora.");
+        ValidarValores(request.TipoCobranca, request.ValorHora, request.ValorEmpreitada);
 
         var servico = new Servico
         {
@@ -69,6 +64,8 @@ public sealed class ServicoService : IServicoService
     {
         var servico = await _servicoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (servico is null) throw new NotFoundException("Serviço não encontrado.");
+        // Editar exige o mesmo que criar (E2E-12): empreitada sem valor sairia a R$ 0.
+        ValidarValores(request.TipoCobranca, request.ValorHora, request.ValorEmpreitada);
 
         servico.Descricao = request.Descricao;
         servico.TipoCobranca = request.TipoCobranca;
@@ -82,6 +79,14 @@ public sealed class ServicoService : IServicoService
         await _servicoRepository.SaveChangesAsync(cancellationToken);
 
         return MapResponse(servico);
+    }
+
+    private static void ValidarValores(TipoCobranca tipo, decimal? valorHora, decimal? valorEmpreitada)
+    {
+        if (tipo == TipoCobranca.Empreitada && valorEmpreitada is null)
+            throw new ArgumentException("Informe o valor da empreitada.");
+        if (tipo == TipoCobranca.PorHora && valorHora is null)
+            throw new ArgumentException("Informe o valor por hora.");
     }
 
     public async Task<ServicoResponse> MarcarRevisadoAsync(long empresaId, long id, CancellationToken cancellationToken)

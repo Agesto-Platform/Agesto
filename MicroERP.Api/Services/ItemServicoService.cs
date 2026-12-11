@@ -41,6 +41,8 @@ public sealed class ItemServicoService : IItemServicoService
 
     public async Task<ItemServicoResponse> CreateAsync(long empresaId, ItemServicoCreateRequest request, CancellationToken cancellationToken)
     {
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, request.AtendimentoId, cancellationToken);
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, request.AtendimentoId, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
@@ -56,6 +58,7 @@ public sealed class ItemServicoService : IItemServicoService
             ServicoId = request.ServicoId,
             Quantidade = request.Quantidade,
             PrecoUnitario = precoUnitario,
+            TipoCobranca = servico.TipoCobranca,
             // Empreitada nao multiplica por quantidade (DEC-04).
             Subtotal = servico.TipoCobranca == TipoCobranca.Empreitada
                 ? precoUnitario
@@ -68,6 +71,7 @@ public sealed class ItemServicoService : IItemServicoService
         await _itemServicoRepository.SaveChangesAsync(cancellationToken);
 
         await RecalculateTotalAsync(atendimento, cancellationToken);
+        await trava.ConfirmarAsync(cancellationToken);
 
         return MapResponse(item, servico);
     }
@@ -77,6 +81,9 @@ public sealed class ItemServicoService : IItemServicoService
         var item = await _itemServicoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (item is null) throw new NotFoundException("Item de serviço não encontrado.");
 
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, item.AtendimentoId, cancellationToken);
+
         var servico = await _servicoRepository.GetByIdAsync(empresaId, item.ServicoId, false, cancellationToken);
         if (servico is null) throw new NotFoundException("Serviço não encontrado.");
 
@@ -84,7 +91,8 @@ public sealed class ItemServicoService : IItemServicoService
         var precoUnitario = request.PrecoUnitario ?? item.PrecoUnitario;
         item.Quantidade = request.Quantidade;
         item.PrecoUnitario = precoUnitario;
-        item.Subtotal = servico.TipoCobranca == TipoCobranca.Empreitada
+        // Regra do tipo da época do lançamento, não a do catálogo de hoje (E2E-12).
+        item.Subtotal = item.TipoCobranca == TipoCobranca.Empreitada
             ? precoUnitario
             : item.Quantidade * precoUnitario;
         item.UpdatedAt = DateTime.UtcNow;
@@ -97,6 +105,8 @@ public sealed class ItemServicoService : IItemServicoService
             await RecalculateTotalAsync(atendimento, cancellationToken);
         }
 
+        await trava.ConfirmarAsync(cancellationToken);
+
         return MapResponse(item, servico);
     }
 
@@ -104,6 +114,9 @@ public sealed class ItemServicoService : IItemServicoService
     {
         var item = await _itemServicoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (item is null) throw new NotFoundException("Item de serviço não encontrado.");
+
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, item.AtendimentoId, cancellationToken);
 
         item.DeletedAt = DateTime.UtcNow;
         item.UpdatedAt = DateTime.UtcNow;
@@ -115,6 +128,8 @@ public sealed class ItemServicoService : IItemServicoService
         {
             await RecalculateTotalAsync(atendimento, cancellationToken);
         }
+
+        await trava.ConfirmarAsync(cancellationToken);
     }
 
     private async Task RecalculateTotalAsync(Atendimento atendimento, CancellationToken cancellationToken)
@@ -150,7 +165,7 @@ public sealed class ItemServicoService : IItemServicoService
             AtendimentoId = item.AtendimentoId,
             ServicoId = item.ServicoId,
             ServicoDescricao = servico?.Descricao,
-            TipoCobranca = servico?.TipoCobranca,
+            TipoCobranca = item.TipoCobranca,
             CreatedAt = item.CreatedAt,
             UpdatedAt = item.UpdatedAt
         };

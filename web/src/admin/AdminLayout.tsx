@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { Logo } from '../components/Logo'
 import { Button } from '../components/ui'
 import { queryClient } from '../lib/queryClient'
+import { BarreiraDaRota } from '../layout/ErroDeTela'
 import { adminLogado, clearAdminToken } from './sessao'
 import './admin.css'
 
@@ -42,9 +43,11 @@ export function AdminLayout() {
         </div>
       </header>
       <main className="adm-main" id="page">
-        <Suspense fallback={null}>
-          <Outlet />
-        </Suspense>
+        <BarreiraDaRota>
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
+        </BarreiraDaRota>
       </main>
     </div>
   )

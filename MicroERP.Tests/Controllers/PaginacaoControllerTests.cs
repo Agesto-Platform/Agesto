@@ -274,7 +274,7 @@ public sealed class PaginacaoControllerTests
         var itemProdutoRepo = new ItemProdutoRepository(db);
         var itemServicoRepo = new ItemServicoRepository(db);
         var produtoRepo = new ProdutoRepository(db);
-        return new OrcamentoService(db, new OrcamentoRepository(db), new ClienteRepository(db), BuildAtendimentoService(db),
+        return new OrcamentoService(new OrcamentoRepository(db), new ClienteRepository(db), BuildAtendimentoService(db),
             new ItemProdutoService(itemProdutoRepo, atendimentoRepo, produtoRepo, itemServicoRepo, new ConfiguracaoRepository(db)),
             new ItemServicoService(itemServicoRepo, atendimentoRepo, new ServicoRepository(db), itemProdutoRepo));
     }
