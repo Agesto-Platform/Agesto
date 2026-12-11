@@ -1,22 +1,25 @@
 import { useCallback, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native'
+import { View, Text, Pressable, ScrollView } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter, useFocusEffect } from 'expo-router'
 import { Screen } from '@/ui/Screen'
 import { useAoSincronizar } from '@/sync/automatica'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores, type Cores } from '@/ui/theme'
 import { db } from '@/db/instance'
 import { getRecusas } from '@/sync/sync'
 import { montarLinhas, type Row } from '@/features/atendimentos/historico'
 import type { StatusAtendimento } from '@/types/api'
 
-const STATUS: Record<StatusAtendimento, { label: string; fg: string; bg: string }> = {
-  Concluido: { label: 'Concluído', fg: colors.good, bg: colors.goodSoft },
-  Pendente: { label: 'Pendente', fg: colors.warn, bg: colors.warnSoft },
-  Cancelado: { label: 'Cancelado', fg: colors.bad, bg: colors.badSoft },
+// Papéis de cor do tema (a cor sai de useCores, para acompanhar o modo).
+const STATUS: Record<StatusAtendimento, { label: string; fg: keyof Cores; bg: keyof Cores }> = {
+  Concluido: { label: 'Concluído', fg: 'good', bg: 'goodSoft' },
+  Pendente: { label: 'Pendente', fg: 'warn', bg: 'warnSoft' },
+  Cancelado: { label: 'Cancelado', fg: 'bad', bg: 'badSoft' },
 }
 
 export default function Atendimentos() {
+  const styles = useEstilos()
+  const cores = useCores()
   const router = useRouter()
   const [rows, setRows] = useState<Row[]>([])
 
@@ -54,7 +57,7 @@ export default function Atendimentos() {
           onPress={() => router.push('/registrar')}
           style={({ pressed }) => [styles.novo, pressed && { opacity: 0.9 }]}
         >
-          <Ionicons name="add" size={18} color="#fff" />
+          <Ionicons name="add" size={18} color={cores.onBrand} />
           <Text style={styles.novoText}>Registrar</Text>
         </Pressable>
       </View>
@@ -81,23 +84,23 @@ export default function Atendimentos() {
                 </Text>
                 {r.motivo && (
                   <View style={styles.motivo}>
-                    <Ionicons name="alert-circle" size={14} color={colors.bad} style={{ marginTop: 1 }} />
+                    <Ionicons name="alert-circle" size={14} color={cores.bad} style={{ marginTop: 1 }} />
                     <Text style={styles.motivoText}>{r.motivo}</Text>
                   </View>
                 )}
               </View>
               <View style={styles.tags}>
-                <View style={[styles.statusPill, { backgroundColor: s.bg }]}>
-                  <Text style={[styles.statusText, { color: s.fg }]}>{s.label}</Text>
+                <View style={[styles.statusPill, { backgroundColor: cores[s.bg] }]}>
+                  <Text style={[styles.statusText, { color: cores[s.fg] }]}>{s.label}</Text>
                 </View>
                 {r.pending && (
                   <View style={styles.pendingPill}>
-                    <Ionicons name="cloud-upload-outline" size={12} color={colors.warn} />
+                    <Ionicons name="cloud-upload-outline" size={12} color={cores.warn} />
                     <Text style={styles.pendingText}>não enviado</Text>
                   </View>
                 )}
               </View>
-              {r.pending && <Ionicons name="chevron-forward" size={18} color={colors.ink4} />}
+              {r.pending && <Ionicons name="chevron-forward" size={18} color={cores.ink4} />}
             </Pressable>
           )
         })}
@@ -109,7 +112,7 @@ export default function Atendimentos() {
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -117,34 +120,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(4),
     paddingVertical: space(3.5),
     borderBottomWidth: 1,
-    borderBottomColor: colors.line2,
-    backgroundColor: colors.surface,
+    borderBottomColor: cores.line2,
+    backgroundColor: cores.surface,
   },
-  title: { fontSize: 22, fontFamily: font.semibold, color: colors.ink, letterSpacing: -0.3 },
-  sub: { fontFamily: font.regular, fontSize: 12, color: colors.ink3, marginTop: 1 },
-  novo: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2) },
-  novoText: { color: '#fff', fontFamily: font.semibold, fontSize: 13.5 },
+  title: { fontSize: 22, fontFamily: font.semibold, color: cores.ink, letterSpacing: -0.3 },
+  sub: { fontFamily: font.regular, fontSize: 12, color: cores.ink3, marginTop: 1 },
+  novo: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), backgroundColor: cores.brand, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2) },
+  novoText: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 13.5 },
 
   body: { padding: space(4), gap: space(2.5) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    backgroundColor: colors.surface,
+    backgroundColor: cores.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: cores.line,
     borderRadius: radius.sm,
     padding: space(3.75),
   },
-  rowName: { fontSize: 15, fontFamily: font.semibold, color: colors.ink },
-  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3 },
+  rowName: { fontSize: 15, fontFamily: font.semibold, color: cores.ink },
+  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3 },
   motivo: { flexDirection: 'row', alignItems: 'flex-start', gap: space(1.5), marginTop: space(0.5) },
-  motivoText: { fontFamily: font.regular, flex: 1, fontSize: 12.5, lineHeight: 17, color: colors.bad },
+  motivoText: { fontFamily: font.regular, flex: 1, fontSize: 12.5, lineHeight: 17, color: cores.bad },
   tags: { alignItems: 'flex-end', gap: space(1.5) },
   statusPill: { borderRadius: radius.pill, paddingHorizontal: space(2.5), paddingVertical: space(1) },
   statusText: { fontSize: 11.5, fontFamily: font.semibold },
-  pendingPill: { flexDirection: 'row', alignItems: 'center', gap: space(1), backgroundColor: colors.warnSoft, borderRadius: radius.pill, paddingHorizontal: space(2), paddingVertical: space(0.75) },
-  pendingText: { color: colors.warn, fontSize: 10.5, fontFamily: font.semibold },
+  pendingPill: { flexDirection: 'row', alignItems: 'center', gap: space(1), backgroundColor: cores.warnSoft, borderRadius: radius.pill, paddingHorizontal: space(2), paddingVertical: space(0.75) },
+  pendingText: { color: cores.warn, fontSize: 10.5, fontFamily: font.semibold },
 
-  empty: { fontFamily: font.regular, fontSize: 13, color: colors.ink3, textAlign: 'center', marginTop: space(6) },
-})
+  empty: { fontFamily: font.regular, fontSize: 13, color: cores.ink3, textAlign: 'center', marginTop: space(6) },
+}))

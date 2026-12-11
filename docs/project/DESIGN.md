@@ -450,3 +450,57 @@ mobile/src/
 
 ### Verificação
 O ciclo foi validado no **Expo Web**, sem device Android/iOS físico nesta fase. O `LocalDb` atrás de interface permite usar adapter em memória no Web/testes. No CI da `develop` (11/11/2026): typecheck, lint e 119 testes Jest verdes. A validação em dispositivo físico permanece pendente.
+
+## 12. Design system (KAN-41)
+
+Um só sistema para o painel web e o app: paleta **Azul petróleo** (`#1D4E6B`) e fonte **Geist**, cada um com tema claro e escuro.
+
+### Onde vivem os tokens
+
+| Plataforma | Arquivo | Como troca de modo |
+|---|---|---|
+| Web | `web/src/styles/tokens.css` (papéis em CSS, expostos ao Tailwind v4 pelo `@theme inline`) | `data-palette` e `data-mode` no `<html>`; segue o sistema até a pessoa escolher em "Aparência" (`web/public/tema.js`, `web/src/theme/theme.ts`) |
+| App | `mobile/src/ui/theme.ts` (`coresClaras`, `coresEscuras`, `font`, `radius`, `space`) | segue o sistema do aparelho (`userInterfaceStyle: automatic`) |
+
+O web tem ainda as paletas opcionais Marinho + Vermelho e Oceano (DEC-51); o app usa só a Azul petróleo.
+
+### Papéis de cor
+
+| Papel | Web | App | Claro | Escuro |
+|---|---|---|---|---|
+| Fundo da tela | `--shell` | `bg` | `#F8F9FA` | `#0E171F` |
+| Cartão, cabeçalho, abas | `--surface` | `surface` | `#FFFFFF` | `#121C24` |
+| Campo, área recuada | `--hover` | `surface2` | `#F1F3F5` | `#1B2A35` |
+| Texto | `--ink` / `--ink-2` / `--ink-3` | `ink` / `ink2` / `ink3` | `#141F29` / `#3A4753` / `#5D6974` | `#EEF2F5` / `#B3C0CB` / `#8A97A1` |
+| Divisória | `--line` | `line` | `#E3E8EC` | `#1F2E3A` |
+| Ação (botão, item ativo) | `--brand` | `brand` | `#1D4E6B` | `#8DB6D0` |
+| Texto sobre a ação | `--brand-ink` | `onBrand` | `#FFFFFF` | `#071722` |
+| Selecionado | `--selected` | `brandSoft` | `#ECF1F5` | `#1D3344` |
+| Texto em petróleo | `--brand-hover` | `brandInk` | `#163E56` | `#A9C9DD` |
+| Concluído / ok | `--ok-ink` + `--ok-bg` | `good` + `goodSoft` | `#2B6E50` + `#EAF3EE` | `#9FD8BC` + `#123327` |
+| Pendente / atenção | `--warn-ink` + `--warn-bg` | `warn` + `warnSoft` | `#8A5A10` + `#F8F0E1` | `#F0C878` + `#3A2E16` |
+| Cancelado / erro | `--neg-ink` + `--neg-bg` | `bad` + `badSoft` | `#A8352E` + `#FBECEA` | `#F7A9A6` + `#43181A` |
+
+Só no app: `ink4` (ícone e placeholder), `line2` (divisória leve), `brandLine` (borda em petróleo) e `hero`, `onHero`, `onHeroSoft`, `heroControl` (área grande pintada com a marca, como o cartão "Registrar atendimento"; no escuro ela usa o petróleo escuro `#17324A`, porque a marca clara em área grande ofusca). Só no web: `--canvas`, `--line-strong`, `--accent*`, `--signal*`, `--info*`, `--chart*`, `--focus`, `--selection` e as cores do logo e do mascote.
+
+**Paridade:** `mobile/src/ui/theme.test.ts` lê o `tokens.css` e falha se uma cor da tabela acima divergir entre web e app. Para mudar uma cor, mude nos dois arquivos.
+
+### Regras
+
+- Uma cor só para agir (`brand`); verde, âmbar e vermelho aparecem só em selos e avisos de estado.
+- Texto `ink` a `ink3` passa AA (4,5:1) sobre o fundo e o cartão nos dois modos; `ink4` não é para texto.
+- Sobre `brand`, sempre `onBrand`; nunca `#fff` fixo, porque no escuro a marca é clara.
+- Nada de cor fixa nas telas: o web usa as classes do Tailwind (`bg-surface`, `text-ink-2`…) e o app usa `criarEstilos((cores) => …)` e `useCores()`.
+
+### Tipografia, forma e movimento
+
+- **Geist** nos dois: web pela fonte variável servida pelo próprio app; app por `@expo-google-fonts/geist`, uma família por peso (`font.regular`, `medium`, `semibold`, `bold`), porque no Android o `fontWeight` não escolhe o arquivo.
+- **Raio:** web `--radius-card` 12, `--radius-ctl` 8, `--radius-pill` 999 (e 20/14 para a moldura do painel); app `radius.card` 16, `radius.sm` 12, `radius.pill` 999. O app usa cantos maiores por ser tocado com o dedo.
+- **Espaço:** base 4 nos dois (escala do Tailwind no web, `space(n)` no app).
+- **Movimento (web):** `--ease-out` `cubic-bezier(0.23, 1, 0.32, 1)` na entrada e `--ease-in-out` nas trocas.
+
+### Componentes
+
+- **Web** (`web/src/components/ui`): `Button`, `Card`, `Pill`, `Alert`, `Empty`, `Kpi`, `Money`, `PageHead`, `Search`, `Seg`, `Switch`, `Tabs`, `DataTable`, `CarregarMais`, `Drawer`, `ConfirmDialog`, `toast` e os campos em `fields/`; marca em `Logo.tsx` (símbolo Bloco).
+- **App** (`mobile/src/ui`): `Screen` (fundo e área segura), `JobCard`, `CampoBusca`, `Stepper`, `ValorEditavel` e `confirmar`.
+- **Ícones do APK:** gerados do símbolo Bloco por `mobile/scripts/gerar-icones.py` (KAN-21).

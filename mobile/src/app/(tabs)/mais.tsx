@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Linking } from 'react-native'
+import { View, Text, Pressable, ActivityIndicator, Linking } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from 'expo-router'
 import { Screen } from '@/ui/Screen'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { useSairComAviso } from '@/auth/useSairComAviso'
 import { db } from '@/db/instance'
 import { resumoSincronizacao, mensagemDaFalha } from '@/sync/sync'
@@ -17,6 +17,8 @@ function fmt(iso: string | null): string {
 }
 
 export default function Mais() {
+  const styles = useEstilos()
+  const cores = useCores()
   const sair = useSairComAviso()
   const [pendAt, setPendAt] = useState(0)
   const [pendCli, setPendCli] = useState(0)
@@ -90,7 +92,7 @@ export default function Mais() {
 
         <View style={styles.card}>
           <View style={styles.cardHead}>
-            <Ionicons name="sync-outline" size={18} color={colors.brandInk} />
+            <Ionicons name="sync-outline" size={18} color={cores.brandInk} />
             <Text style={styles.cardTitle}>Sincronização</Text>
           </View>
           <Text style={styles.status}>
@@ -105,7 +107,7 @@ export default function Mais() {
             disabled={syncing}
             style={({ pressed }) => [styles.syncBtn, (syncing || pressed) && { opacity: 0.6 }]}
           >
-            {syncing ? <ActivityIndicator color="#fff" /> : <Text style={styles.syncText}>Sincronizar agora</Text>}
+            {syncing ? <ActivityIndicator color={cores.onBrand} /> : <Text style={styles.syncText}>Sincronizar agora</Text>}
           </Pressable>
         </View>
 
@@ -115,14 +117,14 @@ export default function Mais() {
             accessibilityRole="link"
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
           >
-            <Ionicons name="book-outline" size={20} color={colors.brandInk} />
-            <Text style={[styles.rowText, { color: colors.ink }]}>Manual de uso</Text>
-            <Ionicons name="open-outline" size={16} color={colors.ink3} style={{ marginLeft: 'auto' }} />
+            <Ionicons name="book-outline" size={20} color={cores.brandInk} />
+            <Text style={[styles.rowText, { color: cores.ink }]}>Manual de uso</Text>
+            <Ionicons name="open-outline" size={16} color={cores.ink3} style={{ marginLeft: 'auto' }} />
           </Pressable>
         )}
 
         <Pressable onPress={sair} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
-          <Ionicons name="log-out-outline" size={20} color={colors.bad} />
+          <Ionicons name="log-out-outline" size={20} color={cores.bad} />
           <Text style={styles.rowText}>Sair</Text>
         </Pressable>
       </View>
@@ -130,28 +132,28 @@ export default function Mais() {
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   wrap: { flex: 1, padding: space(5), gap: space(4) },
-  title: { fontSize: 22, fontFamily: font.semibold, color: colors.ink, letterSpacing: -0.3 },
+  title: { fontSize: 22, fontFamily: font.semibold, color: cores.ink, letterSpacing: -0.3 },
 
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, padding: space(4), gap: space(2) },
+  card: { backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.line, borderRadius: radius.card, padding: space(4), gap: space(2) },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  cardTitle: { fontSize: 14.5, fontFamily: font.semibold, color: colors.ink },
-  status: { fontFamily: font.regular, fontSize: 14, color: colors.ink2 },
-  sub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3 },
-  flash: { fontSize: 12.5, color: colors.good, fontFamily: font.semibold },
-  syncBtn: { marginTop: space(2), backgroundColor: colors.brand, borderRadius: radius.sm, paddingVertical: space(3.25), alignItems: 'center' },
-  syncText: { color: '#fff', fontSize: 14.5, fontFamily: font.semibold },
+  cardTitle: { fontSize: 14.5, fontFamily: font.semibold, color: cores.ink },
+  status: { fontFamily: font.regular, fontSize: 14, color: cores.ink2 },
+  sub: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3 },
+  flash: { fontSize: 12.5, color: cores.good, fontFamily: font.semibold },
+  syncBtn: { marginTop: space(2), backgroundColor: cores.brand, borderRadius: radius.sm, paddingVertical: space(3.25), alignItems: 'center' },
+  syncText: { color: cores.onBrand, fontSize: 14.5, fontFamily: font.semibold },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    backgroundColor: colors.surface,
+    backgroundColor: cores.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: cores.line,
     borderRadius: radius.sm,
     padding: space(4),
   },
-  rowText: { fontSize: 15, fontFamily: font.semibold, color: colors.bad },
-})
+  rowText: { fontSize: 15, fontFamily: font.semibold, color: cores.bad },
+}))

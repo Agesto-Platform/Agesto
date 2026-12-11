@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native'
+import { View, Text, Pressable, TextInput } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, radius, space, font } from './theme'
+import { criarEstilos, radius, space, font, useCores } from './theme'
 import { parseValor } from '@/features/servicos/validateServico'
 
 /** R$ sem centavos quando o valor é inteiro; com os dois dígitos quando não é. */
@@ -27,6 +27,8 @@ export function ValorEditavel({
   rotulo: string
   onChange: (v: number | undefined) => void
 }) {
+  const styles = useEstilos()
+  const cores = useCores()
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState('')
   const atual = valor ?? catalogo
@@ -78,29 +80,29 @@ export function ValorEditavel({
           <Text style={styles.tagText}>ajustado</Text>
         </View>
       )}
-      <Ionicons name="pencil" size={12} color={colors.ink4} />
+      <Ionicons name="pencil" size={12} color={cores.ink4} />
     </Pressable>
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), alignSelf: 'flex-start', marginTop: 2 },
-  valor: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3 },
-  ajustado: { color: colors.brandInk, fontFamily: font.semibold },
-  tag: { backgroundColor: colors.brandSoft, borderRadius: radius.pill, paddingHorizontal: space(1.5), paddingVertical: 1 },
-  tagText: { fontSize: 10.5, fontFamily: font.semibold, color: colors.brandInk },
+  valor: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3 },
+  ajustado: { color: cores.brandInk, fontFamily: font.semibold },
+  tag: { backgroundColor: cores.brandSoft, borderRadius: radius.pill, paddingHorizontal: space(1.5), paddingVertical: 1 },
+  tagText: { fontSize: 10.5, fontFamily: font.semibold, color: cores.brandInk },
   input: {
     fontFamily: font.regular,
     marginTop: 2,
     alignSelf: 'flex-start',
     minWidth: 110,
     fontSize: 14,
-    color: colors.ink,
-    backgroundColor: colors.surface,
+    color: cores.ink,
+    backgroundColor: cores.surface,
     borderWidth: 1,
-    borderColor: colors.brand,
+    borderColor: cores.brand,
     borderRadius: radius.sm,
     paddingVertical: space(1.5),
     paddingHorizontal: space(2.5),
   },
-})
+}))
