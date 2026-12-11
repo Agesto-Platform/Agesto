@@ -4,6 +4,12 @@
     "slug": "agesto",
     "owner": "agesto-platform",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/523deb8e-a072-4642-8009-5aa3b991f983"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "agesto",
