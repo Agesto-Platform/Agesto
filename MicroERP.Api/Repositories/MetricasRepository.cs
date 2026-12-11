@@ -3,9 +3,13 @@ using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
 using MicroERP.Api.Enums;
 using MicroERP.Api.Repositories.Interfaces;
+using MicroERP.Api.Services;
 
 namespace MicroERP.Api.Repositories;
 
+// O periodo das metricas usa a data do servico, DataAgendada ?? DataRegistro: a mesma
+// referencia das listas. Um atendimento agendado para dezembro e registrado (ou convertido)
+// em novembro entra no faturamento de dezembro (E2E-10).
 public sealed class MetricasRepository : IMetricasRepository
 {
     private const int TopProdutos = 5;
@@ -28,12 +32,18 @@ public sealed class MetricasRepository : IMetricasRepository
             .Where(a => a.EmpresaId == empresaId
                         && a.DeletedAt == null
                         && a.Status == StatusAtendimento.Concluido
-                        && a.DataRegistro >= de
-                        && a.DataRegistro <= ate)
-            .Select(a => new { a.ValorTotal, a.CustoTotal })
+                        && (a.DataAgendada ?? a.DataRegistro) >= de
+                        && (a.DataAgendada ?? a.DataRegistro) <= ate)
+            .Select(a => new { a.ValorTotal, a.CustoTotal, DataServico = a.DataAgendada ?? a.DataRegistro })
             .ToListAsync(cancellationToken);
 
         var faturamento = atendimentos.Sum(x => x.ValorTotal);
+        // Mesma base do faturamento (produtos, serviços e avulsos), agrupada pelo dia de Brasília.
+        var receitaPorDia = atendimentos
+            .GroupBy(x => FusoBrasilia.DiaLocal(x.DataServico))
+            .Select(g => new ReceitaDiaPonto { Dia = g.Key, Valor = g.Sum(x => x.ValorTotal) })
+            .OrderBy(p => p.Dia)
+            .ToList();
         var custo = atendimentos.Sum(x => x.CustoTotal);
         var margem = faturamento - custo;
         var count = atendimentos.Count;
@@ -45,7 +55,8 @@ public sealed class MetricasRepository : IMetricasRepository
             Margem = margem,
             MargemPercentual = faturamento > 0 ? Math.Round(margem / faturamento * 100m, 1) : 0m,
             Atendimentos = count,
-            TicketMedio = count > 0 ? faturamento / count : 0m
+            TicketMedio = count > 0 ? faturamento / count : 0m,
+            ReceitaPorDia = receitaPorDia
         };
     }
 
@@ -65,12 +76,12 @@ public sealed class MetricasRepository : IMetricasRepository
                   && ip.DeletedAt == null
                   && p.DeletedAt == null
                   && a.Status == StatusAtendimento.Concluido
-                  && a.DataRegistro >= de
-                  && a.DataRegistro <= ate
+                  && (a.DataAgendada ?? a.DataRegistro) >= de
+                  && (a.DataAgendada ?? a.DataRegistro) <= ate
             select new
             {
                 AtendimentoId = a.Id,
-                a.DataRegistro,
+                DataServico = a.DataAgendada ?? a.DataRegistro,
                 ip.ProdutoId,
                 p.Nome,
                 ip.Quantidade,
@@ -96,7 +107,7 @@ public sealed class MetricasRepository : IMetricasRepository
             .ToList();
 
         var receitaPorPeriodo = linhas
-            .GroupBy(x => x.DataRegistro.Date)
+            .GroupBy(x => x.DataServico.Date)
             .Select(g => new FaturamentoPontoPeriodo
             {
                 Data = g.Key,
@@ -117,33 +128,77 @@ public sealed class MetricasRepository : IMetricasRepository
 
     public async Task<MetricasServicosResponse> GetServicosAsync(long empresaId, DateTime de, DateTime ate, CancellationToken cancellationToken)
     {
-        var grouped = await (
+        var linhas = await (
             from isv in _dbContext.ItemServicos.AsNoTracking()
             join a in _dbContext.Atendimentos on isv.AtendimentoId equals a.Id
             join s in _dbContext.Servicos on isv.ServicoId equals s.Id
             where a.EmpresaId == empresaId
                   && a.DeletedAt == null
                   && isv.DeletedAt == null
-                  && s.DeletedAt == null
                   && a.Status == StatusAtendimento.Concluido
-                  && a.DataRegistro >= de
-                  && a.DataRegistro <= ate
-            group new { isv.Quantidade, isv.Subtotal } by new { isv.ServicoId, s.Descricao, s.TipoCobranca, s.DuracaoMinutos } into g
+                  && (a.DataAgendada ?? a.DataRegistro) >= de
+                  && (a.DataAgendada ?? a.DataRegistro) <= ate
             select new
+            {
+                isv.AtendimentoId,
+                isv.ServicoId,
+                s.Descricao,
+                s.TipoCobranca,
+                // Tipo da época do lançamento: as horas do passado não mudam com o catálogo (E2E-12).
+                TipoDoItem = isv.TipoCobranca,
+                s.DuracaoMinutos,
+                isv.Quantidade,
+                isv.Subtotal,
+                a.ValorTotal,
+                a.CustoTotal,
+                ServicoExcluido = s.DeletedAt != null
+            })
+            .ToListAsync(cancellationToken);
+
+        // KAN-29: o custo só existe nas linhas de produto, então a margem do atendimento
+        // (valor - custo) é rateada entre os serviços dele pela fatia de receita de cada
+        // um; sem receita de serviço, em partes iguais. O serviço excluído do catálogo
+        // entra no rateio, para a fatia dele não inflar a dos outros, mas não aparece
+        // na lista (como já acontecia com a receita).
+        var comMargem = linhas
+            .GroupBy(l => l.AtendimentoId)
+            .SelectMany(at =>
+            {
+                var margemAtendimento = at.First().ValorTotal - at.First().CustoTotal;
+                var receitaServicos = at.Sum(l => l.Subtotal);
+                var linhasDoAtendimento = at.Count();
+                return at.Select(l => new
+                {
+                    Linha = l,
+                    Margem = receitaServicos > 0
+                        ? margemAtendimento * l.Subtotal / receitaServicos
+                        : margemAtendimento / linhasDoAtendimento
+                });
+            })
+            .Where(x => !x.Linha.ServicoExcluido);
+
+        var grouped = comMargem
+            .GroupBy(x => new { x.Linha.ServicoId, x.Linha.Descricao, x.Linha.TipoCobranca, x.Linha.DuracaoMinutos })
+            .Select(g => new
             {
                 g.Key.ServicoId,
                 g.Key.Descricao,
                 g.Key.TipoCobranca,
                 g.Key.DuracaoMinutos,
-                Quantidade = g.Sum(x => x.Quantidade),
-                Receita = g.Sum(x => x.Subtotal)
+                Quantidade = g.Sum(x => x.Linha.Quantidade),
+                // Uma linha sem como medir o tempo deixa o total de horas desconhecido.
+                Horas = g.Aggregate((decimal?)0m, (soma, x) =>
+                    soma + HorasTrabalhadas(x.Linha.TipoDoItem, x.Linha.Quantidade, x.Linha.DuracaoMinutos)),
+                Receita = g.Sum(x => x.Linha.Subtotal),
+                Margem = g.Sum(x => x.Margem)
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var receitaPorServico = grouped
             .Select(x =>
             {
-                var horas = HorasTrabalhadas(x.TipoCobranca, x.Quantidade, x.DuracaoMinutos);
+                var horas = x.Horas;
+                var margem = Math.Round(x.Margem, 2);
                 return new ServicoReceitaItem
                 {
                     ServicoId = x.ServicoId,
@@ -152,7 +207,9 @@ public sealed class MetricasRepository : IMetricasRepository
                     Quantidade = x.Quantidade,
                     Receita = x.Receita,
                     Horas = horas,
-                    ReceitaPorHora = horas > 0 ? Math.Round(x.Receita / horas.Value, 2) : null
+                    ReceitaPorHora = horas > 0 ? Math.Round(x.Receita / horas.Value, 2) : null,
+                    Margem = margem,
+                    MargemPorHora = horas > 0 ? Math.Round(x.Margem / horas.Value, 2) : null
                 };
             })
             .OrderByDescending(x => x.Receita)
@@ -190,8 +247,8 @@ public sealed class MetricasRepository : IMetricasRepository
                   && a.DeletedAt == null
                   && ip.DeletedAt == null
                   && a.Status != StatusAtendimento.Cancelado
-                  && a.DataRegistro >= de
-                  && a.DataRegistro <= ate
+                  && (a.DataAgendada ?? a.DataRegistro) >= de
+                  && (a.DataAgendada ?? a.DataRegistro) <= ate
             group ip.Quantidade by ip.ProdutoId into g
             select new { ProdutoId = g.Key, Unidades = g.Sum(x => x) })
             .ToListAsync(cancellationToken);
@@ -206,7 +263,7 @@ public sealed class MetricasRepository : IMetricasRepository
                   && a.DeletedAt == null
                   && ip.DeletedAt == null
                   && a.Status != StatusAtendimento.Cancelado
-            group a.DataRegistro by ip.ProdutoId into g
+            group (a.DataAgendada ?? a.DataRegistro) by ip.ProdutoId into g
             select new { ProdutoId = g.Key, UltimaVenda = g.Max(d => d) })
             .ToListAsync(cancellationToken);
 

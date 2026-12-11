@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -335,6 +336,27 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
+    public async Task TrocarSenhaAsync_SobeAVersaoDeSessaoEDevolveTokenNovo()
+    {
+        await using var dbContext = CreateContext();
+        var service = new AuthService(dbContext, CreateConfiguration());
+        await service.RegisterAsync(new AuthRegisterRequest { Nome = "Dono", Email = "sessao@teste.com", Senha = "Senha123!" }, CancellationToken.None);
+        var antes = await service.LoginAsync(new AuthLoginRequest { Email = "sessao@teste.com", Senha = "Senha123!" }, CancellationToken.None);
+        var usuario = await dbContext.Usuarios.SingleAsync();
+
+        var depois = await service.TrocarSenhaAsync(usuario.Id, new TrocarSenhaRequest { SenhaAtual = "Senha123!", NovaSenha = "NovaSenha2" }, CancellationToken.None);
+
+        Assert.Equal(1, (await dbContext.Usuarios.SingleAsync()).VersaoSessao);
+        Assert.Equal("0", VersaoSessao(antes!.Token));
+        Assert.Equal("1", VersaoSessao(depois.Token));
+        Assert.False(depois.DeveTrocarSenha);
+    }
+
+    private static string? VersaoSessao(string token) =>
+        new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token)
+            .Claims.FirstOrDefault(c => c.Type == MicroERP.Api.Authorization.TokenRevalidator.ClaimVersaoSessao)?.Value;
+
+    [Fact]
     public async Task TrocarSenhaAsync_ComSenhaAtualErrada_Lanca()
     {
         await using var dbContext = CreateContext();
@@ -359,40 +381,46 @@ public sealed class AuthServiceTests
 
         var ex = await Assert.ThrowsAsync<ContaBloqueadaException>(() => service.LoginAsync(errada, CancellationToken.None));
         Assert.Contains("15 min", ex.Message);
-        Assert.NotNull((await dbContext.Usuarios.SingleAsync()).BloqueadoAte);
-    }
-
-    [Fact]
-    public async Task LoginAsync_Bloqueada_RecusaAtéASenhaCerta()
-    {
-        await using var dbContext = CreateContext();
-        var service = new AuthService(dbContext, CreateConfiguration());
-        await service.RegisterAsync(new AuthRegisterRequest { Nome = "Dono", Email = "bloq2@teste.com", Senha = "Senha123!" }, CancellationToken.None);
-        var usuario = await dbContext.Usuarios.SingleAsync();
-        usuario.BloqueadoAte = DateTime.UtcNow.AddMinutes(10);
-        await dbContext.SaveChangesAsync();
-
+        // Travado: nem a senha certa entra deste IP até o prazo acabar.
         await Assert.ThrowsAsync<ContaBloqueadaException>(() =>
-            service.LoginAsync(new AuthLoginRequest { Email = "bloq2@teste.com", Senha = "Senha123!" }, CancellationToken.None));
+            service.LoginAsync(new AuthLoginRequest { Email = "bloq@teste.com", Senha = "Senha123!" }, CancellationToken.None));
     }
 
+    // SEG-05: quem erra de um IP não tranca o dono da conta, que entra de outro.
     [Fact]
-    public async Task LoginAsync_BloqueioVencido_EntraEZeraContagem()
+    public async Task LoginAsync_TravaDeUmIp_NaoImpedeODonoDeOutroIp()
+    {
+        await using var dbContext = CreateContext();
+        var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        AuthService De(string ip) => new(dbContext, CreateConfiguration(), new TentativasDeLogin(cache, Acessor(ip)));
+        await De("10.0.0.1").RegisterAsync(new AuthRegisterRequest { Nome = "Dono", Email = "bloq2@teste.com", Senha = "Senha123!" }, CancellationToken.None);
+        var errada = new AuthLoginRequest { Email = "bloq2@teste.com", Senha = "Errada123!" };
+
+        for (var i = 1; i < AuthService.TentativasAteBloquear; i++)
+            Assert.Null(await De("10.0.0.66").LoginAsync(errada, CancellationToken.None));
+        await Assert.ThrowsAsync<ContaBloqueadaException>(() => De("10.0.0.66").LoginAsync(errada, CancellationToken.None));
+
+        Assert.NotNull(await De("10.0.0.1").LoginAsync(new AuthLoginRequest { Email = "bloq2@teste.com", Senha = "Senha123!" }, CancellationToken.None));
+    }
+
+    // SEG-05: e-mail sem conta trava igual, então a resposta não revela quais e-mails existem.
+    [Fact]
+    public async Task LoginAsync_EmailInexistente_TravaIgualAoQueExiste()
     {
         await using var dbContext = CreateContext();
         var service = new AuthService(dbContext, CreateConfiguration());
-        await service.RegisterAsync(new AuthRegisterRequest { Nome = "Dono", Email = "bloq3@teste.com", Senha = "Senha123!" }, CancellationToken.None);
-        var usuario = await dbContext.Usuarios.SingleAsync();
-        usuario.BloqueadoAte = DateTime.UtcNow.AddMinutes(-1);
-        usuario.TentativasLoginFalhas = 3;
-        await dbContext.SaveChangesAsync();
+        var ninguem = new AuthLoginRequest { Email = "ninguem@teste.com", Senha = "Errada123!" };
 
-        Assert.NotNull(await service.LoginAsync(new AuthLoginRequest { Email = "bloq3@teste.com", Senha = "Senha123!" }, CancellationToken.None));
-
-        var depois = await dbContext.Usuarios.SingleAsync();
-        Assert.Equal(0, depois.TentativasLoginFalhas);
-        Assert.Null(depois.BloqueadoAte);
+        for (var i = 1; i < AuthService.TentativasAteBloquear; i++)
+            Assert.Null(await service.LoginAsync(ninguem, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<ContaBloqueadaException>(() => service.LoginAsync(ninguem, CancellationToken.None));
+        Assert.Contains("15 min", ex.Message);
     }
+
+    private static IHttpContextAccessor Acessor(string ip) => new HttpContextAccessor
+    {
+        HttpContext = new DefaultHttpContext { Connection = { RemoteIpAddress = System.Net.IPAddress.Parse(ip) } },
+    };
 
     [Fact]
     public async Task LoginAsync_SenhaCertaAntesDoLimite_ZeraContagem()

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type MouseEvent } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { navVisivel, type NavItem } from './nav'
 import { useConta } from './useConta'
@@ -15,6 +15,19 @@ const MODO = { Servico: 'Serviço', Venda: 'Venda', Hibrido: 'Híbrido' } as con
 
 const desktop = () => window.matchMedia('(min-width: 1024px)').matches
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Abaixo de 1024px a sidebar é gaveta (agesto.css e extras.css); acompanha a troca de largura. */
+const CELULAR = '(max-width: 1023px)'
+function useCelular(): boolean {
+  return useSyncExternalStore(
+    (avisar) => {
+      const mq = window.matchMedia(CELULAR)
+      mq.addEventListener('change', avisar)
+      return () => mq.removeEventListener('change', avisar)
+    },
+    () => window.matchMedia(CELULAR).matches,
+  )
+}
 
 function lerGrupos(): Record<string, boolean> {
   try {
@@ -79,7 +92,7 @@ function useDica(recolhida: boolean) {
   return { dica: recolhida ? dica : null, mostrar, esconder }
 }
 
-export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
+export function Sidebar({ navAberta, onNavigate }: { navAberta: boolean; onNavigate: () => void }) {
   const { logout } = useAuth()
   const conta = useConta()
   const config = useConfiguracao()
@@ -94,6 +107,8 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
   const [menuAberto, setMenuAberto] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const { dica, mostrar, esconder } = useDica(recolhida)
+  // no celular, a gaveta fechada fica fora da tela: inert tira os itens do Tab e do leitor de tela
+  const fechadaNoCelular = useCelular() && !navAberta
 
   const alternarGrupo = (label: string) => {
     setGrupos((g) => {
@@ -147,6 +162,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     <aside
       className="sidebar"
       aria-label="Navegação"
+      inert={fechadaNoCelular}
       onMouseOver={(e: MouseEvent<HTMLElement>) => {
         const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')
         if (el && !menuAberto) mostrar(el)
@@ -283,7 +299,15 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
               <Icon name="lock" />
               <span>Alterar senha</span>
             </button>
-            <button type="button" role="menuitem">
+            {/* Manual de uso (KAN-42) em outra aba, para não perder o que está aberto no painel. */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuAberto(false)
+                window.open('/manual', '_blank', 'noopener')
+              }}
+            >
               <Icon name="help" />
               <span>Ajuda</span>
             </button>

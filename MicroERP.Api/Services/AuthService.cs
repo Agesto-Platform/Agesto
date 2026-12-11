@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using MicroERP.Api.Authorization;
 using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
 using MicroERP.Api.Models;
@@ -18,6 +19,7 @@ public sealed class AuthService : IAuthService
     private readonly AppDbContext _dbContext;
     private readonly IConfiguration _configuration;
     private readonly PasswordHasher<Usuario> _passwordHasher = new();
+    private readonly ITentativasDeLogin _tentativas;
 
     // Hash de uma senha qualquer, verificado quando o email não existe: o login
     // leva o mesmo tempo nos dois casos e não revela quais emails têm conta.
@@ -28,10 +30,11 @@ public sealed class AuthService : IAuthService
     public const int TentativasAteBloquear = 5;
     public static readonly TimeSpan TempoDeBloqueio = TimeSpan.FromMinutes(15);
 
-    public AuthService(AppDbContext dbContext, IConfiguration configuration)
+    public AuthService(AppDbContext dbContext, IConfiguration configuration, ITentativasDeLogin? tentativas = null)
     {
         _dbContext = dbContext;
         _configuration = configuration;
+        _tentativas = tentativas ?? TentativasDeLogin.Isolada();
     }
 
     public Task RegisterAsync(AuthRegisterRequest request, CancellationToken cancellationToken) =>
@@ -104,38 +107,27 @@ public sealed class AuthService : IAuthService
     {
         var email = NormalizeEmail(request.Email);
 
+        // Trava por e-mail e IP (SEG-05): igual para e-mail que existe ou não, e não
+        // impede o dono da conta de entrar de outro aparelho.
+        if (_tentativas.Bloqueio(Escopo, email) is { } restante)
+            throw new ContaBloqueadaException(MensagemBloqueio(restante));
+
         var usuario = await _dbContext.Usuarios
             .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
         if (usuario is null)
         {
             _passwordHasher.VerifyHashedPassword(new Usuario(), HashFicticio, request.Senha);
-            return null;
+            return FalhaDeSenha(email);
         }
 
         var agora = DateTime.UtcNow;
 
-        // Bloqueada: nem a senha certa entra até o prazo acabar.
-        if (usuario.BloqueadoAte > agora)
-        {
-            throw new ContaBloqueadaException(MensagemBloqueio(usuario.BloqueadoAte.Value - agora));
-        }
-
         var verification = _passwordHasher.VerifyHashedPassword(usuario, usuario.Senha, request.Senha);
         if (verification == PasswordVerificationResult.Failed)
-        {
-            usuario.TentativasLoginFalhas++;
-            if (usuario.TentativasLoginFalhas >= TentativasAteBloquear)
-            {
-                usuario.TentativasLoginFalhas = 0;
-                usuario.BloqueadoAte = agora + TempoDeBloqueio;
-                await _dbContext.SaveChangesAsync(cancellationToken);
-                throw new ContaBloqueadaException(MensagemBloqueio(TempoDeBloqueio));
-            }
+            return FalhaDeSenha(email);
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            return null;
-        }
+        _tentativas.Limpar(Escopo, email);
 
         // Só depois da senha correta: não revela a quem não sabe a senha que a conta existe.
         if (!usuario.Ativo)
@@ -159,7 +151,9 @@ public sealed class AuthService : IAuthService
         return GenerateToken(usuario);
     }
 
-    public async Task TrocarSenhaAsync(long usuarioId, TrocarSenhaRequest request, CancellationToken cancellationToken)
+    // Troca a senha e encerra as outras sessões (SEG-01): a versão de sessão sobe e
+    // quem trocou recebe um token novo para continuar logado neste aparelho.
+    public async Task<AuthResponse> TrocarSenhaAsync(long usuarioId, TrocarSenhaRequest request, CancellationToken cancellationToken)
     {
         var usuario = await _dbContext.Usuarios
             .FirstOrDefaultAsync(u => u.Id == usuarioId, cancellationToken)
@@ -178,8 +172,10 @@ public sealed class AuthService : IAuthService
 
         usuario.Senha = _passwordHasher.HashPassword(usuario, request.NovaSenha);
         usuario.DeveTrocarSenha = false;
+        usuario.VersaoSessao++;
         usuario.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
+        return GenerateToken(usuario);
     }
 
     // Registra o aceite da versão vigente dos termos (B6). Só aceita a versão que
@@ -202,12 +198,17 @@ public sealed class AuthService : IAuthService
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    // Termos:Versao vazia = ainda não há termos publicados; ninguém precisa aceitar.
-    private string? VersaoDosTermos()
+    public async Task EncerrarSessoesAsync(long usuarioId, CancellationToken cancellationToken)
     {
-        var versao = _configuration["Termos:Versao"];
-        return string.IsNullOrWhiteSpace(versao) ? null : versao.Trim();
+        var usuario = await _dbContext.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId, cancellationToken);
+        if (usuario is null) return;
+        usuario.VersaoSessao++;
+        usuario.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    // Termos:Versao vazia = ainda não há termos publicados; ninguém precisa aceitar.
+    private string? VersaoDosTermos() => TermosAceitos.VersaoVigente(_configuration);
 
     internal static string NormalizeEmail(string email)
         => email.Trim().ToLowerInvariant();
@@ -217,10 +218,20 @@ public sealed class AuthService : IAuthService
     internal static string SenhaDesconhecida()
         => Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
-    private static string MensagemBloqueio(TimeSpan restante)
+    private const string Escopo = TentativasDeLogin.Painel;
+
+    /// <summary>Senha errada (ou e-mail inexistente): conta a falha e trava no limite.</summary>
+    private AuthResponse? FalhaDeSenha(string email)
+    {
+        if (_tentativas.RegistrarFalha(Escopo, email) is { } bloqueio)
+            throw new ContaBloqueadaException(MensagemBloqueio(bloqueio));
+        return null;
+    }
+
+    internal static string MensagemBloqueio(TimeSpan restante)
     {
         var minutos = Math.Max(1, (int)Math.Ceiling(restante.TotalMinutes));
-        return $"Conta bloqueada por excesso de tentativas. Tente de novo em {minutos} min.";
+        return $"Muitas tentativas de entrar daqui. Tente de novo em {minutos} min.";
     }
 
     private AuthResponse GenerateToken(Usuario usuario)
@@ -239,7 +250,8 @@ public sealed class AuthService : IAuthService
             new(JwtRegisteredClaimNames.Email, usuario.Email),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new("empresaId", usuario.EmpresaId.ToString()),
-            new("perfil", usuario.Perfil.ToString())
+            new("perfil", usuario.Perfil.ToString()),
+            new(TokenRevalidator.ClaimVersaoSessao, usuario.VersaoSessao.ToString())
         };
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));

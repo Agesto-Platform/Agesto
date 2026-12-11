@@ -64,11 +64,15 @@ export interface UsuarioCreateInput {
   nome: string
   email: string
   perfil: PerfilUsuario
+  /** Só do Agente: a senha que o Dono define (DEC-59). O Dono recebe convite por email. */
+  senha?: string
 }
 
 export interface UsuarioUpdateInput {
   nome: string
   perfil: PerfilUsuario
+  /** Email real, obrigatório ao promover um Agente a Dono (KAN-32): ele recebe o convite. */
+  email?: string
 }
 
 /**
@@ -78,6 +82,50 @@ export interface UsuarioUpdateInput {
 export interface UsuarioConvite {
   usuario: Usuario
   envioHabilitado: boolean
+  /** false quando o Agente já saiu com a senha do Dono e nenhum email foi enviado (DEC-59). */
+  conviteEnviado?: boolean
+}
+
+/* ---------- Suporte (DEC-60) ---------- */
+
+export type AssuntoTicket = 'Duvida' | 'Bug' | 'Melhoria' | 'Assinatura' | 'Outro'
+export type StatusTicket = 'Aberto' | 'EmAndamento' | 'Resolvido'
+
+export interface AnexoTicket {
+  id: number
+  nomeArquivo: string
+  contentType: string
+  tamanho: number
+  /** Link temporário (10 minutos); null se o armazenamento falhar. */
+  url: string | null
+}
+
+export interface RespostaTicket {
+  id: number
+  mensagem: string
+  /** Nome de quem respondeu pela equipe do Agesto. */
+  autor: string
+  createdAt: string
+}
+
+export interface Ticket {
+  id: number
+  assunto: AssuntoTicket
+  status: StatusTicket
+  mensagem: string
+  totalRespostas: number
+  totalAnexos?: number
+  createdAt: string
+  updatedAt: string
+  resolvidoEm: string | null
+  /** Só no superadmin. */
+  empresaId?: number | null
+  empresaNome?: string | null
+  donoNome?: string | null
+  donoEmail?: string | null
+  /** Só no detalhe. */
+  respostas?: RespostaTicket[] | null
+  anexos?: AnexoTicket[] | null
 }
 
 /* ---------- Métricas / Dashboard ---------- */
@@ -89,6 +137,13 @@ export interface MetricasRentabilidade {
   margemPercentual: number
   atendimentos: number
   ticketMedio: number
+  /** Faturamento de cada dia em Brasília (J-02). Opcional: API anterior não manda. */
+  receitaPorDia?: ReceitaDiaPonto[]
+}
+
+export interface ReceitaDiaPonto {
+  dia: string // "2026-11-17", dia de Brasília
+  valor: number
 }
 
 export interface ProdutoRankingItem {
@@ -120,6 +175,9 @@ export interface ServicoReceitaItem {
   /** Por hora: as horas lançadas; por empreitada: execuções × duração estimada. null sem duração cadastrada. */
   horas: number | null
   receitaPorHora: number | null
+  /** KAN-29: margem dos atendimentos (valor − custo) rateada pela fatia de receita do serviço. */
+  margem: number
+  margemPorHora: number | null
 }
 
 export interface MetricasServicos {
@@ -368,6 +426,8 @@ export interface Atendimento {
   /** Cobrança: quando o cliente pagou ("2026-11-13"); null/ausente = a receber. */
   pagoEm?: string | null
   formaPagamento?: FormaRecebimento | null
+  /** Total no dia do recebimento (E2E-11); difere de valorTotal se um item mudou depois. */
+  valorRecebido?: number | null
   custoTotal: number
   margem: number
   clienteId: number
@@ -508,6 +568,38 @@ export interface AgenteResposta {
   /** Limite diário por empresa (DEC-21): quantas perguntas ainda restam hoje. */
   perguntasRestantes?: number
   limiteDiario?: number
+  /** Rascunhos preparados pela IA para o Dono revisar (KAN-77). API antiga não manda. */
+  acoes?: AcaoAgente[]
+}
+
+export type AcaoAgente = AcaoWhatsApp | AcaoAtendimento
+
+/** Mensagem de WhatsApp preparada pela IA; o telefone vem do cadastro, não do modelo. */
+export interface AcaoWhatsApp {
+  tipo: 'whatsapp'
+  clienteId: number
+  clienteNome: string
+  telefone: string
+  mensagem: string
+}
+
+/**
+ * Fase 2 da IA (DEC-63): mudança proposta num atendimento pendente. Nada muda até o
+ * Dono confirmar no cartão; "atual" é como estava quando a IA propôs. Nulo = não muda.
+ */
+export interface AcaoAtendimento {
+  tipo: 'atendimento'
+  clienteId: number
+  clienteNome: string
+  atendimentoId: number
+  servico: string | null
+  dataAtual: string | null
+  responsavelAtualId: number
+  responsavelAtualNome: string | null
+  novoStatus: 'Concluido' | 'Cancelado' | null
+  novaData: string | null
+  novoResponsavelId: number | null
+  novoResponsavelNome: string | null
 }
 
 /** GET /api/agente/uso: perguntas ao Agente usadas hoje pela empresa (DEC-21). */
@@ -519,10 +611,11 @@ export interface AgenteUso {
 
 /* ---------- App do agente ---------- */
 
-/** GET /api/app/versao — versão mínima do APK e link para baixar (DEC-47). */
+/** GET /api/app/versao — versão mínima do APK, link para baixar (DEC-47) e manual de uso (KAN-42). */
 export interface AppVersao {
   versaoMinimaAndroid: string | null
   urlDownload: string | null
+  urlManual: string | null
 }
 
 /* ---------- Assinatura (DEC-58) ---------- */

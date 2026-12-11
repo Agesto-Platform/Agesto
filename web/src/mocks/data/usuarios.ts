@@ -63,13 +63,27 @@ export const usuarioHandlers = [
       perfil: (b.perfil ?? 'Agente') as PerfilUsuario,
       ativo: true,
       deveTrocarSenha: false,
-      convitePendente: true,
+      // DEC-59: o Agente já sai com a senha do Dono; o Dono recebe convite.
+      convitePendente: (b.perfil ?? 'Agente') !== 'Agente',
       ultimoAcessoEm: null,
       createdAt: new Date().toISOString(),
     }
     usuarios.push(u)
-    const data: UsuarioConvite = { usuario: u, envioHabilitado: true }
-    return HttpResponse.json(ok(data, 'Acesso criado. Enviamos o convite por email.'), { status: 201 })
+    const agente = u.perfil === 'Agente'
+    const data: UsuarioConvite = { usuario: u, envioHabilitado: true, conviteEnviado: !agente }
+    const msg = agente ? 'Acesso criado. O agente já pode entrar com o email e a senha definidos.' : 'Acesso criado. Enviamos o convite por email.'
+    return HttpResponse.json(ok(data, msg), { status: 201 })
+  }),
+
+  http.post('*/api/usuario/:id/senha', async ({ request, params }) => {
+    const b = (await request.json()) as { novaSenha?: string }
+    const u = usuarios.find((x) => x.id === Number(params.id))
+    if (!u) return fail(404, 'Usuário não encontrado.')
+    if (u.perfil !== 'Agente') return fail(409, 'Só a senha do Agente é definida pelo Dono. O Dono usa "Esqueci a senha".')
+    if (!b.novaSenha || b.novaSenha.length < 8) return fail(400, 'Senha deve ter no mínimo 8 caracteres.')
+    u.convitePendente = false
+    u.deveTrocarSenha = false
+    return HttpResponse.json(ok(u, 'Senha definida. Passe a nova senha para o agente.'))
   }),
 
   http.put('*/api/usuario/:id', async ({ request, params }) => {
@@ -79,6 +93,15 @@ export const usuarioHandlers = [
     if (u.perfil === 'Dono' && b.perfil !== 'Dono') {
       if (u.id === 1) return fail(409, 'Voce nao pode remover o seu proprio perfil de Dono.')
       if (u.ativo && donosAtivos() <= 1) return fail(409, 'A empresa precisa de pelo menos um Dono ativo.')
+    }
+    // Agente promovido a Dono: email real e convite para confirmar (KAN-32).
+    if (u.perfil === 'Agente' && b.perfil === 'Dono') {
+      const email = (b.email ?? '').trim().toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        return fail(400, 'Para promover a Dono, informe o email real da pessoa: ela recebe um convite para confirmar o email.')
+      if (email !== u.email && usuarios.some((x) => x.email === email)) return fail(409, 'Email já cadastrado.')
+      u.email = email
+      u.convitePendente = true
     }
     u.nome = b.nome.trim()
     u.perfil = b.perfil

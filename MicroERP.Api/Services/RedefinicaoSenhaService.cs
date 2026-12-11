@@ -16,7 +16,7 @@ namespace MicroERP.Api.Services;
 // - o pedido responde igual exista o email ou não;
 // - o link vale 15 minutos (esqueci) ou 72 horas (convite da equipe), uma vez só;
 // - o envio sai da requisição (FilaDeEmails), então a resposta leva o mesmo tempo.
-// Dono e Agente podem pedir; a equipe do Agesto usa o próprio convite.
+// Só o Dono pede (o Agente pede ao Dono uma senha nova, DEC-59); a equipe do Agesto usa o próprio convite.
 public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
 {
     // Um email por conta a cada 2 minutos: evita encher a caixa de alguém.
@@ -29,14 +29,17 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
     private readonly IHostEnvironment _ambiente;
     private readonly PasswordHasher<Usuario> _hasher = new();
     private readonly PasswordHasher<AdminPlataforma> _hasherAdmin = new();
+    private readonly ITentativasDeLogin _tentativas;
 
     public RedefinicaoSenhaService(
         AppDbContext db,
         IFilaDeEmails fila,
         IOptions<EmailOptions> options,
         ILogger<RedefinicaoSenhaService> logger,
-        IHostEnvironment ambiente)
+        IHostEnvironment ambiente,
+        ITentativasDeLogin? tentativas = null)
     {
+        _tentativas = tentativas ?? TentativasDeLogin.Isolada();
         _db = db;
         _fila = fila;
         _options = options.Value;
@@ -51,7 +54,8 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
 
         var usuario = await _db.Usuarios
             .FirstOrDefaultAsync(u => u.Email == email && u.DeletedAt == null, cancellationToken);
-        if (usuario is null || !usuario.Ativo || usuario.Perfil is not (PerfilUsuario.Dono or PerfilUsuario.Agente)) return;
+        // Só o Dono: o email do Agente pode não ser real, e a senha dele é o Dono que define (DEC-59).
+        if (usuario is null || !usuario.Ativo || usuario.Perfil != PerfilUsuario.Dono) return;
 
         var empresaAtiva = await _db.Empresas.AnyAsync(e => e.Id == usuario.EmpresaId && e.Ativa, cancellationToken);
         if (!empresaAtiva) return;
@@ -90,6 +94,9 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
         // Quem provou ter acesso ao email sai do bloqueio por senhas erradas (DEC-43).
         usuario.TentativasLoginFalhas = 0;
         usuario.BloqueadoAte = null;
+        _tentativas.Liberar(TentativasDeLogin.Painel, usuario.Email);
+        // Senha nova encerra as sessões abertas, inclusive a de quem roubou a antiga (SEG-01).
+        usuario.VersaoSessao++;
         usuario.UpdatedAt = agora;
 
         await InvalidarAsync(usuario.Id, null, agora, cancellationToken);
@@ -108,6 +115,7 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
             throw new TokenRedefinicaoInvalidoException();
 
         admin.Senha = _hasherAdmin.HashPassword(admin, request.NovaSenha);
+        _tentativas.Liberar(TentativasDeLogin.Admin, admin.Email);
         admin.EmailConfirmadoEm ??= agora;
         admin.UpdatedAt = agora;
 

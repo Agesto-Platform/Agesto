@@ -13,7 +13,8 @@ import type {
   PagamentoAssinaturaInput,
   UsuarioAdminCriarInput,
 } from './types'
-import type { Assinatura } from '../types/api'
+import type { Assinatura, StatusTicket, Ticket } from '../types/api'
+import { useMutacaoUnica } from '../lib/mutacaoUnica'
 
 /** Tudo da área de superadmin fica sob ['admin', ...] no cache. */
 const K = {
@@ -45,6 +46,40 @@ export function useAuditoriaAdmin(empresaId?: number) {
   })
 }
 
+/** Chamados de suporte dos Donos (DEC-60), com filtro de situação. */
+export function useTicketsAdmin(status?: StatusTicket) {
+  return useQuery({
+    queryKey: ['admin', 'suporte', status ?? 'todos'],
+    queryFn: () => adminApi.get<Ticket[]>(`/api/admin/suporte${status ? `?status=${status}` : ''}`),
+  })
+}
+
+export function useTicketAdmin(id: number | null) {
+  return useQuery({
+    queryKey: ['admin', 'suporte', 'ticket', id ?? 0],
+    queryFn: () => adminApi.get<Ticket>(`/api/admin/suporte/${id}`),
+    enabled: id !== null,
+  })
+}
+
+export function useResponderTicket() {
+  const invalidar = useInvalidarAdmin()
+  return useMutacaoUnica({
+    mutationFn: ({ id, mensagem, status }: { id: number; mensagem: string; status?: StatusTicket }) =>
+      adminApi.post<Ticket>(`/api/admin/suporte/${id}/respostas`, { mensagem, status }),
+    onSuccess: invalidar,
+  })
+}
+
+export function useMudarStatusTicket() {
+  const invalidar = useInvalidarAdmin()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: StatusTicket }) =>
+      adminApi.put<Ticket>(`/api/admin/suporte/${id}/status`, { status }),
+    onSuccess: invalidar,
+  })
+}
+
 export function useEquipeAdmin() {
   return useQuery({ queryKey: K.equipe, queryFn: () => adminApi.get<AdminConta[]>('/api/admin/equipe') })
 }
@@ -57,7 +92,7 @@ function useInvalidarAdmin() {
 
 export function useCriarEmpresa() {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: EmpresaAdminCriarInput) =>
       adminApi.post<EmpresaAdminCriada>('/api/admin/empresas', { ...input, documento: input.documento.trim() || null }),
     onSuccess: invalidar,
@@ -83,7 +118,7 @@ export function useDesbloquearEmpresa(id: number) {
 /** Assinatura (DEC-58): registra um pagamento combinado no contato. */
 export function useRegistrarPagamento(id: number) {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: PagamentoAssinaturaInput) => adminApi.post<Assinatura>(`/api/admin/empresas/${id}/pagamentos`, input),
     onSuccess: invalidar,
   })
@@ -119,7 +154,7 @@ export function useAtivoUsuarioAdmin(empresaId: number) {
 /** Acesso novo numa empresa: a pessoa recebe o convite por email (DEC-55). */
 export function useCriarUsuarioAdmin(empresaId: number) {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: UsuarioAdminCriarInput) =>
       adminApi.post<ConviteEnviado>(`/api/admin/empresas/${empresaId}/usuarios`, input),
     onSuccess: invalidar,
@@ -132,6 +167,16 @@ export function useEnviarLinkSenhaAdmin(empresaId: number) {
   return useMutation({
     mutationFn: (usuarioId: number) =>
       adminApi.post<ConviteEnviado>(`/api/admin/empresas/${empresaId}/usuarios/${usuarioId}/enviar-link-senha`, {}),
+    onSuccess: invalidar,
+  })
+}
+
+/** A equipe define a senha de um Agente (DEC-59, KAN-32); o Dono recebe link por email. */
+export function useDefinirSenhaAdmin(empresaId: number) {
+  const invalidar = useInvalidarAdmin()
+  return useMutation({
+    mutationFn: ({ usuarioId, novaSenha }: { usuarioId: number; novaSenha: string }) =>
+      adminApi.post<null>(`/api/admin/empresas/${empresaId}/usuarios/${usuarioId}/senha`, { novaSenha }),
     onSuccess: invalidar,
   })
 }
@@ -158,7 +203,7 @@ export function useAtivoAdmin() {
 /** Convida alguém para a equipe: o email leva o link para criar a senha (DEC-55). */
 export function useConvidarAdmin() {
   const invalidar = useInvalidarAdmin()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (input: AdminConvidarInput) => adminApi.post<ConviteEnviado>('/api/admin/equipe', input),
     onSuccess: invalidar,
   })

@@ -382,7 +382,7 @@ public sealed class OrcamentoServiceTests
         var itemServicoService = new ItemServicoService(itemServicoRepo, atendimentoRepo, servicoRepo, itemProdutoRepo);
         var atendimentoService = new AtendimentoService(atendimentoRepo, clienteRepo, itemProdutoRepo, itemServicoRepo, produtoRepo, configuracaoRepo, new UsuarioRepository(db));
 
-        return new OrcamentoService(db, orcamentoRepo, clienteRepo, atendimentoService, itemProdutoService, itemServicoService);
+        return new OrcamentoService(orcamentoRepo, clienteRepo, atendimentoService, itemProdutoService, itemServicoService);
     }
 
     // SQLite relacional em memória, com o schema criado: vive enquanto a conexão estiver aberta.

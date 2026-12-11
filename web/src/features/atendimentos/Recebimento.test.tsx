@@ -28,7 +28,10 @@ function renderizar(a: Atendimento) {
 }
 
 describe('Recebimento', () => {
-  beforeEach(() => put.mockReset())
+  // Com chaves: uma função devolvida pelo beforeEach vira limpeza e o Vitest a chama depois do teste.
+  beforeEach(() => {
+    put.mockReset()
+  })
 
   it('concluído sem pagamento fica a receber e registra data e forma', async () => {
     put.mockResolvedValue({ ...base, pagoEm: '2026-11-10', formaPagamento: 'Dinheiro' })
@@ -55,6 +58,23 @@ describe('Recebimento', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Voltar para a receber/ }))
     expect(put).toHaveBeenCalledWith('/api/atendimento/9/recebimento', { pagoEm: null, forma: null })
+  })
+
+  // E2E-11: item mudou depois do recebimento; a tela mostra o recebido e a diferença.
+  it('pago com total diferente do recebido mostra quanto falta', () => {
+    renderizar({ ...base, valorTotal: 680, valorRecebido: 590, pagoEm: '2026-11-13', formaPagamento: 'Pix' })
+    expect(screen.getByText(/Pix · R\$\s*590/)).toBeInTheDocument()
+    expect(screen.getByText(/faltam R\$\s*90\./)).toBeInTheDocument()
+  })
+
+  it('não aceita data de recebimento depois de hoje', async () => {
+    renderizar(base)
+    const data = screen.getByLabelText(/Pago em/)
+    expect(data).toHaveAttribute('max')
+    const user = userEvent.setup()
+    await user.clear(data)
+    await user.type(data, '2999-01-01')
+    expect(screen.getByRole('button', { name: /Registrar recebimento/ })).toBeDisabled()
   })
 
   it('cancelado sem pagamento não mostra cobrança', () => {

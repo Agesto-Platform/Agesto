@@ -10,7 +10,8 @@ import { guardarTransicao } from '../layout/entrada'
 import './login.css'
 import { Logo } from '../components/Logo'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Só algo@algo: o login do Agente não precisa ser um email real (DEC-59).
+const EMAIL_RE = /^[^\s@]+@[^\s@]+$/
 const USING_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -34,7 +35,7 @@ export function Login() {
   const senhaRef = useRef<HTMLInputElement>(null)
 
   // fundo líquido com as cores da paleta ativa (mesmos parâmetros do componente original);
-  // o three.js só baixa aqui, fora do pacote principal do painel
+  // o efeito só baixa aqui, fora do pacote principal do painel
   useEffect(() => {
     const el = liquidoRef.current
     if (!el) return
@@ -103,7 +104,7 @@ export function Login() {
     }
     setLoading(true)
     try {
-      await login(email, senha)
+      await login(email, senha, manter)
       seguir()
     } catch (err) {
       setLoading(false)

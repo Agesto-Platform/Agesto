@@ -1,7 +1,9 @@
+import { Suspense } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Logo'
 import { Button } from '../components/ui'
 import { queryClient } from '../lib/queryClient'
+import { BarreiraDaRota } from '../layout/ErroDeTela'
 import { adminLogado, clearAdminToken } from './sessao'
 import './admin.css'
 
@@ -29,6 +31,7 @@ export function AdminLayout() {
           <NavLink to="/admin" end>
             Empresas
           </NavLink>
+          <NavLink to="/admin/suporte">Suporte</NavLink>
           <NavLink to="/admin/auditoria">Auditoria</NavLink>
           <NavLink to="/admin/equipe">Equipe</NavLink>
         </nav>
@@ -40,7 +43,11 @@ export function AdminLayout() {
         </div>
       </header>
       <main className="adm-main" id="page">
-        <Outlet />
+        <BarreiraDaRota>
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
+        </BarreiraDaRota>
       </main>
     </div>
   )

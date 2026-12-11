@@ -107,6 +107,97 @@ public sealed class MetricasServiceTests
         Assert.Null(dreno.ReceitaPorHora);
     }
 
+    // E2E-12: trocar o tipo do serviço no catálogo não reescreve as horas do passado.
+    [Fact]
+    public async Task GetServicos_TrocarOTipoNoCatalogo_MantemAsHorasDoPassado()
+    {
+        await using var db = CreateContext();
+        var manutencao = Servico(1, "Manutencao", TipoCobranca.PorHora, empresaId: 1);
+        db.Servicos.Add(manutencao);
+        AddAtendimentoComServico(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 100, NoPeriodo,
+            (servicoId: 1, qtd: 2, subtotal: 100m)); // 2 h lançadas por hora
+        await db.SaveChangesAsync();
+
+        manutencao.TipoCobranca = TipoCobranca.Empreitada; // sem duração estimada
+        await db.SaveChangesAsync();
+
+        var servicos = await new MetricasService(new MetricasRepository(db)).GetServicosAsync(1, De, Ate, CancellationToken.None);
+        var linha = servicos.ReceitaPorServico.Single();
+        Assert.Equal(2m, linha.Horas);
+        Assert.Equal(50m, linha.ReceitaPorHora);
+    }
+
+    [Fact]
+    public async Task GetServicos_MargemPorHora_RateiaAMargemDoAtendimentoPelaReceita()
+    {
+        await using var db = CreateContext();
+        var instalacao = Servico(1, "Instalacao AC", TipoCobranca.Empreitada, empresaId: 1);
+        instalacao.DuracaoMinutos = 120;
+        db.Servicos.AddRange(instalacao, Servico(2, "Manutencao", TipoCobranca.PorHora, empresaId: 1));
+
+        // Margem 800 (o valor inclui 200 de material): 600 para a instalação, 200 para a manutenção.
+        AddAtendimentoComServico(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 1000, NoPeriodo,
+            (servicoId: 1, qtd: 1, subtotal: 600m), (servicoId: 2, qtd: 2, subtotal: 200m));
+        // Margem 300, toda da instalação.
+        AddAtendimentoComServico(db, atId: 2, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 300, NoPeriodo,
+            (servicoId: 1, qtd: 1, subtotal: 300m));
+        // Serviços sem cobrança: a margem de 60 vai em partes iguais.
+        AddAtendimentoComServico(db, atId: 3, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 100, NoPeriodo,
+            (servicoId: 1, qtd: 1, subtotal: 0m), (servicoId: 2, qtd: 1, subtotal: 0m));
+        db.Atendimentos.Local.Single(a => a.Id == 1).CustoTotal = 200m;
+        db.Atendimentos.Local.Single(a => a.Id == 3).CustoTotal = 40m;
+        await db.SaveChangesAsync();
+
+        var servicos = await new MetricasService(new MetricasRepository(db)).GetServicosAsync(1, De, Ate, CancellationToken.None);
+
+        var ac = servicos.ReceitaPorServico.Single(s => s.ServicoId == 1);
+        Assert.Equal(930m, ac.Margem);          // 600 + 300 + 30
+        Assert.Equal(6m, ac.Horas);             // 3 execuções x 2 h
+        Assert.Equal(155m, ac.MargemPorHora);
+        var manutencao = servicos.ReceitaPorServico.Single(s => s.ServicoId == 2);
+        Assert.Equal(230m, manutencao.Margem);  // 200 + 30
+        Assert.Equal(76.67m, manutencao.MargemPorHora);
+        // A soma das margens bate com a margem dos atendimentos (800 + 300 + 60).
+        Assert.Equal(1160m, servicos.ReceitaPorServico.Sum(s => s.Margem));
+    }
+
+    [Fact]
+    public async Task GetServicos_ServicoExcluidoEntraNoRateioMasNaoNaLista()
+    {
+        await using var db = CreateContext();
+        var excluido = Servico(2, "Servico antigo", TipoCobranca.Empreitada, empresaId: 1);
+        excluido.DeletedAt = NoPeriodo;
+        db.Servicos.AddRange(Servico(1, "Instalacao AC", TipoCobranca.Empreitada, empresaId: 1), excluido);
+        // Margem 400 dividida meio a meio: a instalação fica com 200, não com 400.
+        AddAtendimentoComServico(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 400, NoPeriodo,
+            (servicoId: 1, qtd: 1, subtotal: 200m), (servicoId: 2, qtd: 1, subtotal: 200m));
+        await db.SaveChangesAsync();
+
+        var servicos = await new MetricasService(new MetricasRepository(db)).GetServicosAsync(1, De, Ate, CancellationToken.None);
+
+        var ac = Assert.Single(servicos.ReceitaPorServico);
+        Assert.Equal(1, ac.ServicoId);
+        Assert.Equal(200m, ac.Receita);
+        Assert.Equal(200m, ac.Margem);
+        Assert.Equal(200m, servicos.ReceitaTotal);
+    }
+
+    [Fact]
+    public async Task GetServicos_SemDuracao_FicaSemMargemPorHora()
+    {
+        await using var db = CreateContext();
+        db.Servicos.Add(Servico(1, "Limpeza de dreno", TipoCobranca.Empreitada, empresaId: 1));
+        AddAtendimentoComServico(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 120, NoPeriodo,
+            (servicoId: 1, qtd: 1, subtotal: 120m));
+        await db.SaveChangesAsync();
+
+        var dreno = (await new MetricasService(new MetricasRepository(db)).GetServicosAsync(1, De, Ate, CancellationToken.None))
+            .ReceitaPorServico.Single();
+
+        Assert.Equal(120m, dreno.Margem);
+        Assert.Null(dreno.MargemPorHora);
+    }
+
     [Fact]
     public async Task GetEstoque_CalculaGiroParadosERuptura()
     {
@@ -225,6 +316,69 @@ public sealed class MetricasServiceTests
         Assert.Equal(750m, r.TicketMedio);
     }
 
+    // J-02: o card "Receita por dia" usa a mesma base do faturamento (serviços, produtos e
+    // avulsos) e o dia de Brasília: 01:30 UTC de 10/06 ainda é 09/06 em Brasília.
+    [Fact]
+    public async Task GetRentabilidade_ReceitaPorDia_SomaOFaturamentoPeloDiaDeBrasilia()
+    {
+        await using var db = CreateContext();
+        db.Servicos.Add(Servico(1, "Instalação", TipoCobranca.Empreitada, 1));
+        AddAtendimentoComServico(db, 1, 1, StatusAtendimento.Concluido, 300m,
+            new DateTime(2026, 6, 10, 1, 30, 0, DateTimeKind.Utc), (1, 1, 300m));
+        AddAtendimentoComProduto(db, 2, 1, StatusAtendimento.Concluido, 80m,
+            new DateTime(2026, 6, 9, 15, 0, 0, DateTimeKind.Utc));
+        AddAtendimentoComServico(db, 3, 1, StatusAtendimento.Concluido, 365m,
+            new DateTime(2026, 6, 10, 18, 0, 0, DateTimeKind.Utc), (1, 1, 365m));
+        AddAtendimentoComServico(db, 4, 1, StatusAtendimento.Cancelado, 999m,
+            new DateTime(2026, 6, 10, 18, 0, 0, DateTimeKind.Utc), (1, 1, 999m));
+        await db.SaveChangesAsync();
+
+        var r = await new MetricasService(new MetricasRepository(db)).GetRentabilidadeAsync(1, De, Ate, CancellationToken.None);
+
+        Assert.Equal(745m, r.Faturamento);
+        Assert.Collection(r.ReceitaPorDia,
+            p => { Assert.Equal(new DateOnly(2026, 6, 9), p.Dia); Assert.Equal(380m, p.Valor); },
+            p => { Assert.Equal(new DateOnly(2026, 6, 10), p.Dia); Assert.Equal(365m, p.Valor); });
+        Assert.Equal(r.Faturamento, r.ReceitaPorDia.Sum(p => p.Valor));
+    }
+
+    // E2E-10: o mês das métricas é o da data do serviço (DataAgendada ?? DataRegistro),
+    // não o do registro. Registrado (ou convertido) em novembro e agendado para dezembro
+    // entra em dezembro em faturamento, vendas, serviços e estoque.
+    [Fact]
+    public async Task Metricas_UsamADataDoServico_NaoADataDeRegistro()
+    {
+        await using var db = CreateContext();
+        db.Produtos.Add(Produto(1, "Filtro", 1, 10));
+        db.Servicos.Add(Servico(1, "Instalação", TipoCobranca.Empreitada, 1));
+        var registro = new DateTime(2026, 11, 20, 15, 0, 0, DateTimeKind.Utc);
+        var agendado = new DateTime(2026, 12, 5, 15, 0, 0, DateTimeKind.Utc);
+        AddAtendimentoComProduto(db, 1, 1, StatusAtendimento.Concluido, 50m, registro, (1, 1, 50m));
+        AddAtendimentoComServico(db, 2, 1, StatusAtendimento.Concluido, 150m, registro, (1, 1, 150m));
+        // Sem agendamento: continua no mês do registro.
+        AddAtendimentoComServico(db, 3, 1, StatusAtendimento.Concluido, 70m, registro, (1, 1, 70m));
+        await db.SaveChangesAsync();
+        foreach (var a in db.Atendimentos.Where(a => a.Id != 3)) a.DataAgendada = agendado;
+        await db.SaveChangesAsync();
+
+        var service = new MetricasService(new MetricasRepository(db));
+        var novIni = new DateTime(2026, 11, 1, 3, 0, 0, DateTimeKind.Utc);
+        var novFim = new DateTime(2026, 12, 1, 2, 59, 59, DateTimeKind.Utc);
+        var dezIni = novFim.AddSeconds(1);
+        var dezFim = new DateTime(2027, 1, 1, 2, 59, 59, DateTimeKind.Utc);
+
+        var novembro = await service.GetRentabilidadeAsync(1, novIni, novFim, CancellationToken.None);
+        var dezembro = await service.GetRentabilidadeAsync(1, dezIni, dezFim, CancellationToken.None);
+        Assert.Equal(70m, novembro.Faturamento);
+        Assert.Equal(200m, dezembro.Faturamento);
+        Assert.Equal(new DateOnly(2026, 12, 5), Assert.Single(dezembro.ReceitaPorDia).Dia);
+
+        Assert.Equal(50m, (await service.GetVendasAsync(1, dezIni, dezFim, CancellationToken.None)).ReceitaTotal);
+        Assert.Equal(0m, (await service.GetVendasAsync(1, novIni, novFim, CancellationToken.None)).ReceitaTotal);
+        var servicosDez = await service.GetServicosAsync(1, dezIni, dezFim, CancellationToken.None);
+        Assert.Equal(150m, servicosDez.ReceitaTotal);
+    }
+
     // ---- helpers ----
 
     private static Produto Produto(long id, string nome, long empresaId, int estoque) => new()
@@ -279,7 +433,9 @@ public sealed class MetricasServiceTests
                 ServicoId = servicoId,
                 Quantidade = qtd,
                 PrecoUnitario = qtd > 0 ? subtotal / qtd : 0m,
-                Subtotal = subtotal
+                Subtotal = subtotal,
+                // Como no lançamento real: o item guarda o tipo do serviço daquele dia.
+                TipoCobranca = db.Servicos.Local.FirstOrDefault(s => s.Id == servicoId)?.TipoCobranca ?? TipoCobranca.PorHora
             });
         }
     }

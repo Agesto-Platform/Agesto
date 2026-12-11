@@ -14,6 +14,7 @@ import { assinaturaHandlers } from './data/assinatura'
 import { usuarioHandlers } from './data/usuarios'
 import { agenteHandlers } from './data/agente'
 import { adminHandlers } from './data/admin'
+import { suporteHandlers } from './data/suporte'
 import { listasHandlers } from './data/listas'
 
 /**
@@ -57,7 +58,14 @@ export const handlers = [
 
   http.get('*/api/app/versao', () =>
     HttpResponse.json(
-      ok({ versaoMinimaAndroid: '1.0.0', urlDownload: 'https://expo.dev/artifacts/eas/agesto-demo.apk' }, 'Versão do app.'),
+      ok(
+        {
+          versaoMinimaAndroid: '1.0.0',
+          urlDownload: 'https://expo.dev/artifacts/eas/agesto-demo.apk',
+          urlManual: 'https://agesto.pages.dev/manual',
+        },
+        'Versão do app.',
+      ),
     ),
   ),
 
@@ -83,4 +91,5 @@ export const handlers = [
   ...usuarioHandlers,
   ...agenteHandlers,
   ...adminHandlers,
+  ...suporteHandlers,
 ]

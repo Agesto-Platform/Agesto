@@ -20,6 +20,8 @@ Navegador ──HTTPS──> Cloudflare Pages (web)
 
    Se a senha tiver `;` ou `"`, coloque-a entre aspas simples: `Password='minha;senha'`.
 
+   O pooler de sessão aceita 15 conexões por usuário do banco. A API limita o próprio pool a 10 conexões quando a connection string não define `Maximum Pool Size` (PERF-01). Para mudar o teto, use a variável `Database__MaxPoolSize` ou ponha `Maximum Pool Size` na connection string; no pooler de sessão, mantenha abaixo de 15.
+
 ## 2. Migrations
 
 A aplicação de migrations **depende de autorização do Davi** (AGENTS.md). A API não aplica migrations sozinha ao subir.
@@ -65,8 +67,11 @@ SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' ORDER B
    - `Auth__RegistrationKey` (opcional): ver "Cadastrar uma empresa" abaixo. Sem ela, o cadastro fica fechado.
    - `Geocoding__OpenRouteServiceApiKey` (opcional): chave gratuita criada em openrouteservice.org (*Dashboard → Tokens*, plano Standard). Liga a geocodificação dos endereços dos clientes para o mapa da agenda (DEC-38); a API envia ao serviço só o endereço, nunca nome ou CPF. Sem ela, o mapa mostra que os clientes ainda não têm localização.
    - `App__VersaoMinimaAndroid` e `App__UrlDownload` (opcionais): versão mínima do APK e link para baixá-lo. Ver "APK" no passo 5.
+   - `App__UrlManual` (optional, KAN-42): full link to the user manual on the web, e.g. `https://agesto.pages.dev/manual`. The app shows "Manual de uso" in the "Mais" tab only when it is set; change it here when the web moves to its own domain.
    - `Insights__AnthropicApiKey` (opcional): chave da Anthropic para a IA (DEC-21). Sem ela, `/api/insights` e `/api/agente/perguntar` respondem 503 e o resto da API segue normal. `Insights__Modelo` troca o modelo (padrão `claude-haiku-5-5`). `Insights__PerguntasPorDia` muda o limite diário de perguntas ao Agente por empresa (padrão 20).
    - `Admin__SetupKey` (temporária): libera a criação do primeiro admin da área de superadmin. Ver a seção 10.
+   - `Auth__CookieSessao` and `Auth__CookieDominio` (optional, KAN-33, DEC-53): keep `Auth__CookieSessao` unset or `false` while web and API are on different sites (`pages.dev` and `onrender.com`), because Safari and iPhones block that cookie. Turn it on only with the own domain (KAN-16), and set `Auth__CookieDominio` to the shared domain (e.g. `agesto.com.br`). With it on, CORS also allows credentials.
+   - `Logging__LogLevel__Microsoft.EntityFrameworkCore` (optional): leave it unset. `appsettings.json` sets it to `Warning`, so SQL commands are not logged; in the load test of 10/12/2026, logging every command took about 45% of the 0.1 CPU of the Free plan. Set it to `Information` only for a short debugging session. If the panel does not accept the dot in the name, change `appsettings.json` instead.
    - `Email__BrevoApiKey`, `Email__RemetenteEmail`, `Email__RemetenteNome` e `Email__UrlWeb` (opcionais): envio do "Esqueci a senha" e dos convites de acesso pelo Brevo (DEC-54 e DEC-55). Ver a seção 11. Sem a chave e o remetente, o envio fica desligado e a tela responde igual.
 4. O serviço publica a branch `main` (DEC-41), e só depois que o CI do GitHub passa no commit (`autoDeployTrigger: checksPass`). A `develop` não vai para a nuvem: é testada localmente (ver "Ambiente local" abaixo).
 5. Teste: `curl https://agesto-api.onrender.com/health` deve responder `Healthy`. A URL exata aparece no painel.
@@ -219,7 +224,7 @@ Para criar o **primeiro** admin:
    ```
 3. Apague `Admin__SetupKey` no Render. O setup só funciona enquanto não existe nenhum admin; os próximos são convidados pela tela **Equipe** e criam a própria senha pelo link do email (DEC-55).
 
-Opcional: `Admin__ExpiresMinutes` define quanto tempo o login de admin vale (padrão 1440, 24 horas, DEC-53). Se essa variável estiver no Render com 43200, apague-a para valer o padrão.
+Opcional: `Admin__ExpiresMinutes` define quanto tempo o login de admin vale (padrão 480, 8 horas, DEC-53 e SEG-08). Se essa variável estiver no Render com 43200, apague-a para valer o padrão.
 
 O login de admin tem duas etapas (DEC-52): depois da senha, chega um código de 6 dígitos no email do admin pelo Brevo (seção 11). Só em emergência, como o Brevo fora do ar, `Admin__DoisFatores=false` desliga a segunda etapa; volte a apagar a variável assim que o envio voltar.
 
@@ -232,7 +237,14 @@ O login de admin tem duas etapas (DEC-52): depois da senha, chega um código de 
    - `Email__BrevoApiKey`: a chave do passo 3;
    - `Email__RemetenteEmail`: o remetente confirmado no passo 2;
    - `Email__RemetenteNome` (opcional, padrão `Agesto`);
-   - `Email__UrlWeb`: o endereço do web, base do link enviado (ex.: `https://agesto.pages.dev`).
+   - `Email__UrlWeb`: o endereço do web, base do link enviado (ex.: `https://agesto.pages.dev`);
+   - `Email__SuporteEmail`: the Agesto team inbox that receives the support tickets from the Suporte tab (DEC-60). Without it, tickets still show up in the superadmin and only the Dono's copy is sent.
+
+   Ticket attachments (DEC-60) use a private Supabase Storage bucket named `suporte-anexos` (create it in Supabase → Storage → New bucket, with "Public bucket" off). On Render:
+   - `Storage__SupabaseUrl`: the project URL, `https://<project>.supabase.co`;
+   - `Storage__ChaveSecreta`: the project's secret key (Supabase → Project Settings → API Keys → `secret`, or the legacy `service_role` key). It bypasses RLS: keep it only on Render, never in the web, the app or Git;
+   - `Storage__BucketSuporte` (optional, default `suporte-anexos`).
+   Without the URL and the key, tickets still work, but attachments are refused.
 5. Teste: em `/esqueci-senha`, peça o link para o email de um Dono e confira a caixa de entrada. Falhas de envio aparecem no log do Render como "Falha ao enviar email", sem o destinatário nem o link.
 
 O link de redefinição vale 15 minutos; o convite, 72 horas. Os dois valem uma vez só. Em desenvolvimento (`ASPNETCORE_ENVIRONMENT=Development`), o link também sai no log da API, para testar sem o Brevo; em produção, nunca.

@@ -12,6 +12,8 @@ namespace MicroERP.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+// Entrar, sair, trocar a senha e aceitar os termos funcionam antes do aceite (SEG-01).
+[PermiteTermosPendentes]
 public sealed class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
@@ -139,12 +141,26 @@ public sealed class AuthController : ApiControllerBase
             });
         }
 
+        // Cookie httpOnly do web (KAN-33): só grava com Auth:CookieSessao=true.
+        CookieDeSessao.Gravar(Response, _configuration, response.Token, response.ExpiresAt);
         return Ok(new ApiResponse
         {
             Success = true,
             Message = "Login realizado com sucesso.",
             Data = response
         });
+    }
+
+    // Sair: encerra a sessão no servidor (SEG-03) e apaga o cookie do web (KAN-33).
+    // Com token válido, a versão de sessão sobe e todos os tokens do usuário deixam de
+    // valer, em todos os aparelhos. Sem token (ou já expirado), só apaga o cookie.
+    [HttpPost("sair")]
+    public async Task<ActionResult<ApiResponse>> Sair(CancellationToken cancellationToken)
+    {
+        if (TryGetUsuarioId(out var usuarioId))
+            await _authService.EncerrarSessoesAsync(usuarioId, cancellationToken);
+        CookieDeSessao.Apagar(Response, _configuration);
+        return Ok(new ApiResponse { Success = true, Message = "Sessão encerrada." });
     }
 
     // Qualquer perfil troca a própria senha; obrigatório no primeiro acesso de
@@ -159,8 +175,10 @@ public sealed class AuthController : ApiControllerBase
 
         try
         {
-            await _authService.TrocarSenhaAsync(usuarioId, request, cancellationToken);
-            return Ok(new ApiResponse { Success = true, Message = "Senha alterada com sucesso." });
+            // As outras sessões caem (SEG-01); este aparelho segue com o token novo.
+            var response = await _authService.TrocarSenhaAsync(usuarioId, request, cancellationToken);
+            CookieDeSessao.Gravar(Response, _configuration, response.Token, response.ExpiresAt);
+            return Ok(new ApiResponse { Success = true, Message = "Senha alterada com sucesso.", Data = response });
         }
         catch (SenhaAtualInvalidaException ex)
         {

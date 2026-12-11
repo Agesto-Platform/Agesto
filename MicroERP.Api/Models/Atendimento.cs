@@ -13,6 +13,9 @@ public class Atendimento
     // Cobrança mínima (TASKS L5): quando e como o cliente pagou. Null = a receber.
     public DateOnly? PagoEm { get; set; }
     public FormaRecebimento? FormaPagamento { get; set; }
+    // Total do atendimento no dia do recebimento (E2E-11): se um item mudar depois,
+    // a tela mostra a diferença entre o recebido e o total atual.
+    public decimal? ValorRecebido { get; set; }
     public long EmpresaId { get; set; } // Empresa
     public long UsuarioId { get; set; } // Usuario que registrou o atendimento
     public Empresa? Empresa { get; set; }
@@ -25,4 +28,12 @@ public class Atendimento
     public Cliente? Cliente { get; set; }
     public ICollection<ItemProduto> ItensProduto { get; set; } = new List<ItemProduto>();
     public ICollection<ItemServico> ItensServico { get; set; } = new List<ItemServico>();
+
+    /// <summary>Volta para "a receber" (também ao cancelar: cancelado não fica como pago).</summary>
+    public void LimparRecebimento()
+    {
+        PagoEm = null;
+        FormaPagamento = null;
+        ValorRecebido = null;
+    }
 }

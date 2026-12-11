@@ -1,14 +1,15 @@
-import { useCallback, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Alert, Platform } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { View, Text, Pressable, StyleSheet, ActivityIndicator, Linking } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from 'expo-router'
 import { Screen } from '@/ui/Screen'
-import { colors, radius, space } from '@/ui/theme'
-import { useAuth } from '@/auth/useAuth'
-import { countPendentes } from '@/auth/localData'
+import { colors, radius, space, font } from '@/ui/theme'
+import { useSairComAviso } from '@/auth/useSairComAviso'
 import { db } from '@/db/instance'
-import { resumoSincronizacao } from '@/sync/sync'
+import { resumoSincronizacao, mensagemDaFalha } from '@/sync/sync'
 import { sincronizarUmaVez, useAoSincronizar } from '@/sync/automatica'
+import { api } from '@/lib/api'
+import type { AppVersao } from '@/types/api'
 
 function fmt(iso: string | null): string {
   if (!iso) return '—'
@@ -16,13 +17,29 @@ function fmt(iso: string | null): string {
 }
 
 export default function Mais() {
-  const { logout } = useAuth()
+  const sair = useSairComAviso()
   const [pendAt, setPendAt] = useState(0)
   const [pendCli, setPendCli] = useState(0)
   const [pendServ, setPendServ] = useState(0)
   const [lastSync, setLastSync] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
+  const [urlManual, setUrlManual] = useState<string | null>(null)
+
+  // Manual de uso (KAN-42): o link vem da API (App__UrlManual), para trocar de
+  // domínio sem APK novo. Sem internet ou sem o link configurado, a linha não aparece.
+  useEffect(() => {
+    let ativo = true
+    api
+      .get<AppVersao>('/api/app/versao')
+      .then((info) => {
+        if (ativo) setUrlManual(info.urlManual ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [])
 
   const reload = useCallback(async () => {
     const [at, cli, serv, ls] = await Promise.all([
@@ -57,30 +74,11 @@ export default function Mais() {
       // Envia o pendente (se houver) e sempre baixa o que mudou no web.
       setFlash(resumoSincronizacao(await sincronizarUmaVez()))
       await reload()
-    } catch {
-      setFlash('Falha ao sincronizar. Tente novamente com internet.')
+    } catch (e) {
+      setFlash(mensagemDaFalha(e))
     } finally {
       setSyncing(false)
     }
-  }
-
-  // Sair apaga o banco local: se há pendências, confirma antes de perdê-las.
-  async function sair() {
-    const n = await countPendentes(db)
-    if (n === 0) {
-      await logout()
-      return
-    }
-    const msg = `Há ${n} registro(s) não sincronizado(s). Sair vai apagá-los deste aparelho.`
-    // No web o Alert do RN não tem botões: usa o confirm do navegador.
-    if (Platform.OS === 'web') {
-      if (window.confirm(msg)) await logout()
-      return
-    }
-    Alert.alert('Sair', msg, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair mesmo assim', style: 'destructive', onPress: () => void logout() },
-    ])
   }
 
   const pendentes = pendAt + pendCli + pendServ
@@ -111,6 +109,18 @@ export default function Mais() {
           </Pressable>
         </View>
 
+        {urlManual && (
+          <Pressable
+            onPress={() => Linking.openURL(urlManual)}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="book-outline" size={20} color={colors.brandInk} />
+            <Text style={[styles.rowText, { color: colors.ink }]}>Manual de uso</Text>
+            <Ionicons name="open-outline" size={16} color={colors.ink3} style={{ marginLeft: 'auto' }} />
+          </Pressable>
+        )}
+
         <Pressable onPress={sair} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
           <Ionicons name="log-out-outline" size={20} color={colors.bad} />
           <Text style={styles.rowText}>Sair</Text>
@@ -122,16 +132,16 @@ export default function Mais() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, padding: space(5), gap: space(4) },
-  title: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  title: { fontSize: 22, fontFamily: font.semibold, color: colors.ink, letterSpacing: -0.3 },
 
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, padding: space(4), gap: space(2) },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  cardTitle: { fontSize: 14.5, fontWeight: '700', color: colors.ink },
-  status: { fontSize: 14, color: colors.ink2 },
-  sub: { fontSize: 12.5, color: colors.ink3 },
-  flash: { fontSize: 12.5, color: colors.good, fontWeight: '600' },
+  cardTitle: { fontSize: 14.5, fontFamily: font.semibold, color: colors.ink },
+  status: { fontFamily: font.regular, fontSize: 14, color: colors.ink2 },
+  sub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3 },
+  flash: { fontSize: 12.5, color: colors.good, fontFamily: font.semibold },
   syncBtn: { marginTop: space(2), backgroundColor: colors.brand, borderRadius: radius.sm, paddingVertical: space(3.25), alignItems: 'center' },
-  syncText: { color: '#fff', fontSize: 14.5, fontWeight: '700' },
+  syncText: { color: '#fff', fontSize: 14.5, fontFamily: font.semibold },
 
   row: {
     flexDirection: 'row',
@@ -143,5 +153,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     padding: space(4),
   },
-  rowText: { fontSize: 15, fontWeight: '600', color: colors.bad },
+  rowText: { fontSize: 15, fontFamily: font.semibold, color: colors.bad },
 })

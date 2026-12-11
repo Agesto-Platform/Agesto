@@ -96,7 +96,7 @@ Técnico instala 2 aparelhos de AC (R$600/máquina):
 
 ## DEC-06 — Conflito de Cliente na sincronização: última escrita vence
 
-**Status:** Decidido
+**Status:** Decidido. **Update 10/12/2026 (DOC-02): not implemented, replaced by DEC-33.** The Descarga only imports new clients (an existing `Uuid` is just confirmed; a repeated CPF links to the existing client and the device's data is dropped), the app cannot edit a synced client, and a visit's completion follows the status (it only leaves `Pendente`), not `UpdatedAt`. If editing synced clients in the app is ever built, this decision has to be revisited.
 
 **Decisão:** Quando o mesmo cliente é editado no Web e no Mobile offline simultaneamente, o registro com `UpdatedAt` mais recente prevalece.
 
@@ -158,6 +158,11 @@ public enum StatusAtendimento { Pendente, Concluido, Cancelado }
 **Motivo:** Auth tem particularidades (criação encadeada de Empresa + Usuario + Configuracao) que tornam o Repository menos natural aqui.
 
 **Ação planejada:** Criar `IUsuarioRepository` para padronizar com os demais Services. Baixa urgência.
+
+**Update 10/12/2026 (COD-01, rule decided by Davi Oliveira):** the exception is no longer only `AuthService`. The rule is:
+- **May use `AppDbContext` directly:** authentication and sessions (`AuthService`, `AdminAuthService`, `RedefinicaoSenhaService`, `ConviteService`), the platform area (`AdminEmpresaService`, `AssinaturaService`, `SuporteService`, `UsoIaService`) and background workers. They work across companies or on accounts, not on one company's operational data.
+- **Must go through a repository:** any query on a company's operational data (clients, products, services, visits, quotes, items, settings). Every one of these queries filters `EmpresaId`.
+- Moved in this change: the sync Carga and the Descarga checks now live in `SyncRepository` (the uuid lookups are the only queries that look at other companies, to refuse a uuid that already belongs to one, and they return only ids), and `OrcamentoService` checks the product and service through `IOrcamentoRepository`. Transactions go through the repository too.
 
 ---
 
@@ -367,6 +372,7 @@ Um produto de catálogo pode viver nos dois contextos. A venda avulsa de produto
 - Controles de custo entregues: limite por empresa (10 relatórios e 30 perguntas por hora) e consumo de tokens no log por `EmpresaId`. Pendentes: a tabela de consumo (`TenantUsage`) e o limite por plano.
 - **Limite diário e consumo (13/11/2026, pedido do Davi):** cada empresa tem até **20 perguntas por dia** ao Agente (dia de Brasília; `Insights__PerguntasPorDia` muda o número sem mexer no código). A tabela `UsosIa` é o `TenantUsage`: uma linha por empresa e dia, com perguntas, relatórios e tokens de entrada e saída. A pergunta é reservada antes de chamar o modelo, num único `INSERT ... ON CONFLICT` com a condição do limite, então perguntas simultâneas não passam de 20. Se o modelo falhar, a pergunta é devolvida. Acima do limite, a API responde 429 e o painel do Agente trava a caixa até o dia seguinte. `GET /api/agente/uso` mostra quantas restam, e o painel exibe o contador. Os relatórios de insights são registrados, mas não entram no limite de 20 (seguem com o limite por hora). Limite por plano: por decisão do Davi (13/11/2026), fica como está enquanto houver um plano só (DEC-57); todas as empresas têm 20. Em produção desde a release #177 (13/11/2026).
 - Testes manuais de segurança em produção (vazamento de dados, isolamento entre empresas, injeção por nome de produto, pedidos de escrita) passaram em 10/11/2026.
+- **Phase 1: on-demand queries (KAN-77, 23/11/2026, requested by Davi Oliveira).** The Agente chat can now call read-only tools (Claude tool use) instead of seeing only the fixed snapshot: amounts receivable, appointments by period, status and assignee, quotes by status and days without change, metrics for any period, the team and its performance, client search and history, and product search. Each tool reuses the panel's services, and the tool set is created per question already bound to the `EmpresaId` from the JWT, so the model picks the query but never the company. Up to 4 query rounds per question; the daily limit still counts one question. Davi's decision on data (23/11/2026): the model receives client and team names, amounts, dates and status, but never CPF, phone, email or address. The tool `preparar_whatsapp` only drafts a message: the API takes the phone from the client record and the panel shows a "Revisar e enviar" button that opens the owner's WhatsApp (DEC-56). The AI still never creates, changes or deletes data; actions with confirmation (phase 2) need a new decision. Update 24/11/2026: phase 2 decided in DEC-63 (the Agente proposes changes to pending jobs; only the Dono confirms).
 
 ---
 
@@ -852,6 +858,8 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 
 **Impacto:** colunas `Usuarios.TentativasLoginFalhas` e `Usuarios.BloqueadoAte`. Quem sabe o email de alguém consegue bloquear essa conta por 15 minutos; o limite por IP reduz o abuso.
 
+**Update 10/12/2026 (SEG-05):** the lock is now per email **and IP**, kept in memory (`TentativasDeLogin`), for the panel and for the superadmin login alike. Five wrong passwords from one IP lock that email on that IP for 15 minutes; the account owner still gets in from another device, so knowing someone's email no longer locks them out. An email without an account locks the same way, so the 423 no longer reveals which emails exist. A new password (email link, password set by the Dono or by the Agesto team) still unlocks right away, on every IP. The columns `TentativasLoginFalhas` and `BloqueadoAte` stay in the database but no longer lock anything. Limits: the count restarts if the API restarts (the per-IP rate limit still applies), and an email alert to the owner was left out.
+
 ---
 
 ## DEC-44 — Exclusão da própria conta com anonimização
@@ -939,7 +947,7 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 
 ## DEC-50 — Sessão de 30 dias
 
-**Status:** 🟢 Decidido por Diego em 22/10/2026, com aval do Davi Gomes (PR #106, 27/10/2026). Implementado em `develop` e `main` (PR #109, 28/10/2026): `Jwt:ExpiresMinutes` = 43200. Desativar o usuário já derruba a sessão; trocar a senha ainda não derruba as sessões abertas (o `TokenRevalidator` só confere usuário ativo, empresa e perfil), ponto em aberto.
+**Status:** 🟢 Decidido por Diego em 22/10/2026, com aval do Davi Gomes (PR #106, 27/10/2026). Implementado em `develop` e `main` (PR #109, 28/10/2026): `Jwt:ExpiresMinutes` = 43200. Desativar o usuário já derruba a sessão; trocar a senha ainda não derruba as sessões abertas (o `TokenRevalidator` só confere usuário ativo, empresa e perfil), ponto em aberto. Update 24/11/2026 (SEG-01, KAN-31, branch `feature/KAN-31-32-33-seguranca`): resolved with a session version on the user (`Usuario.VersaoSessao`, claim `sv` in the token, migration `AddUsuarioVersaoSessao`). It goes up when the password changes (own change, reset link, password set by the Dono or by the Agesto team) and when the access is deactivated, so reactivating does not bring old tokens back. Whoever changes their own password gets a new token and stays signed in on that device. Tokens issued before the deploy have no claim and count as version 0, so nobody is signed out by the deploy.
 
 **Decisão:** o login vale 30 dias na API e no app (hoje o JWT expira em 120 minutos, `Jwt:ExpiresMinutes`). A revogação da DEC-34 continua: desativar o usuário ou trocar a senha derruba a sessão na próxima requisição.
 
@@ -987,7 +995,7 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 
 ## DEC-53 — Token do web em `localStorage`: risco aceito no MVP
 
-**Status:** 🟡 Risco aceito por Davi Oliveira em 11/11/2026, com gatilhos de revisão. Sem mudança de código.
+**Status:** 🟡 Risco aceito por Davi Oliveira em 11/11/2026, com gatilhos de revisão. Sem mudança de código. Update 24/11/2026 (KAN-33, Davi's choice "prepare it switched off"): the API can now also read the token from an httpOnly cookie (`agesto_sessao`, `Secure`, `SameSite=Lax`, `Path=/api`), set at login and on password change, with the `X-Agesto-Csrf: 1` header required on requests that change data. It stays off (`Auth__CookieSessao=false`) until the own domain (KAN-16) puts web and API on the same site; the web keeps using `localStorage` for now, and turning the cookie on for the web is still a separate change. `POST /api/auth/sair` clears the cookie.
 
 **Decisão:** o web continua guardando o JWT em `localStorage`: o token das empresas em `web/src/lib/token.ts` e o de admin (`agesto_admin_token`) em `web/src/admin/sessao.ts`. O cookie httpOnly recomendado em `docs/SECURITY_NOTES.md` (seção 1) fica para depois. O app segue com `expo-secure-store`.
 
@@ -996,9 +1004,13 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 - O app usa token Bearer; a API teria de aceitar os dois modos.
 - O risco hoje é contido: a CSP de `web/public/_headers` só roda script do próprio site (`script-src 'self'`) e só conecta no próprio site e na API; o React escapa o texto exibido; o único `dangerouslySetInnerHTML` (`Icon.tsx`) usa desenhos fixos do código; o `TokenRevalidator` derruba na hora o token de usuário desativado ou de empresa bloqueada; e só há contas de teste.
 
-**Risco aceito:** um XSS que passe pela CSP leva um token válido por até 30 dias (DEC-50 e DEC-52), e trocar a senha ainda não derruba as sessões abertas.
+**Risco aceito:** um XSS que passe pela CSP leva um token válido por até 30 dias (DEC-50 e DEC-52), e trocar a senha ainda não derruba as sessões abertas. *Since 24/11/2026 (SEG-01), changing the password does sign out the other sessions.*
 
 **Revisar quando acontecer o primeiro destes:** domínio próprio do Agesto, primeiro cliente pagante ou fim da fase de contas de teste. Nesse ponto, migrar o web para cookie httpOnly.
+
+**Update 10/12/2026 (SEG-08, SEG-09 and UX-11, Davi's choice "mitigate without a domain"):** the httpOnly cookie still waits for the own domain (KAN-16). Meanwhile:
+- the admin token moved to `sessionStorage` (it is gone when the tab closes and other tabs cannot read it) and is valid for 8 hours by default (`Admin__ExpiresMinutes`, was 24 hours). A deactivated admin loses the session on the next request.
+- the panel's "Manter conectado" now works: checked keeps the token in `localStorage`, as before; unchecked keeps it in `sessionStorage`, so the session ends when the browser tab closes.
 
 **Até lá:**
 - não remover nem afrouxar a CSP de `web/public/_headers`;
@@ -1098,3 +1110,107 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
   - no superadmin, o bloco **Assinatura** (situação, valor, licenças, acessos em uso, histórico, "Registrar pagamento" e "Ajustar"), a coluna e o filtro de assinatura na lista de empresas;
   - para o Dono, o aviso no topo do painel (vence em breve ou carência, com o link do WhatsApp do Agesto) e o bloco **Assinatura** na Parametrização (`GET /api/assinatura`).
 - **Desfazer pagamento (13/11/2026, branch `feature/pagamentos`):** a equipe desfaz um pagamento registrado por engano no histórico do superadmin. Só o último pagamento ativo, e só enquanto o "pago até" ainda é o que ele gerou; depois de um "Ajustar", corrige-se pelo "Ajustar". O "pago até" volta ao de antes do pagamento, o registro fica no histórico como desfeito (quem e quando), a rotina de bloqueio automático volta a valer e a ação entra na auditoria.
+
+---
+
+## DEC-59 — Field agents get their password from the Owner, no email verification
+
+**Status:** 🟡 Decided by Davi Oliveira on 17/11/2026; implemented on branch `feature/agente-senha-pelo-dono`. No migration.
+
+**Decision:** an Agente (field agent) no longer depends on email:
+- **Login:** the agent's email is only the login for the app. It must look like an email (`name@something`), but it does not need to exist or be verified, for example `joao@minhaempresa`.
+- **Password:** the Dono (Owner) sets the agent's password when creating the access, and the agent signs in right away, with no forced change on the first access.
+- **Forgotten password:** the Dono sets a new one in the panel ("Definir senha"). The "Esqueci a senha" email link is now only for the Dono.
+- **Dono:** nothing changes. A new Dono still gets the email invite and creates their own password (DEC-55).
+
+**Why:** many field agents do not have, or do not check, an email address, and the invite link blocked them from starting to work.
+
+**How it works:**
+- `POST /api/usuario` with `perfil: "Agente"` requires `senha` (8 to 128 characters). The account is created ready (`EmailConfirmadoEm` set, as in sign-up with a password) and no invite is sent; the response has `conviteEnviado: false`. Sending `senha` for a Dono is rejected.
+- `POST /api/usuario/{id}/senha` (Dono only, same company, Agente only) sets a new password. It also clears a lockout from wrong passwords and invalidates any open invite or reset link. Agents created before this change with a pending invite get their first password this way.
+- `POST /api/auth/esqueci-senha` sends the link only to a Dono; for an agent the response stays the same, but no email goes out.
+- Web: the new-user form asks for the password when the profile is Agente, and the agent detail has "Definir senha". The web login accepts `name@something`. The app's "Esqueci a senha" screen tells agents to ask the Dono.
+
+**Pending:** a password set by the Dono does not sign out sessions already open on the agent's phone (same open point as SEG-01). Promoting an agent with a made-up email to Dono leaves that Dono without a working "Esqueci a senha"; the panel does not warn about it yet. The superadmin still creates agents through the invite flow.
+
+**Update 24/11/2026 (KAN-31 and KAN-32, decided by Davi Oliveira):**
+- A password set by the Dono now signs out the agent's open sessions (SEG-01, DEC-50).
+- **Agent promoted to Dono:** `PUT /api/usuario/{id}` from Agente to Dono requires `email`, the person's real email (format with a dot in the domain; not used by another account). The login changes to that email, the access goes back to "convite pendente" and the invite goes out; until the person uses it, they keep signing in with the current password. After that, the new Dono has a working "Esqueci a senha". The panel asks for the real email when the profile changes.
+- **Superadmin, same as the Dono:** a new Agente is created with a password set by the team and no invite (`conviteEnviado: false`); a Dono still gets the invite. For an existing agent, "Enviar link de senha" became "Definir senha" (`POST /api/admin/empresas/{id}/usuarios/{usuarioId}/senha`, audited as `definir-senha`); the email link is refused for agents.
+
+---
+
+## DEC-60 — Support tab: tickets from the Dono, answered in the superadmin
+
+**Status:** 🟡 Decided by Davi Oliveira on 17/11/2026; implemented on branch `feature/suporte-tickets`. Migration `AddTicketsSuporte` (new tables, not applied to Supabase yet). Attachments need the private Storage bucket `suporte-anexos` and the `Storage__*` variables on Render.
+
+**Decision:** the panel gets a **Suporte** tab, only for the Dono (the web panel is Dono-only already):
+- **Open a ticket:** the Dono picks a subject (Dúvida, Problema/bug, Sugestão de melhoria, Assinatura e pagamento, Outro) and writes the message (10 to 4,000 characters).
+- **Attachments:** up to 3 files per ticket, images (PNG, JPG, WEBP) or PDF, at most 5 MB each. A screenshot can be pasted into the message with Ctrl+V. Images are shrunk in the browser before upload (longest side 1,920 px, re-encoded as WEBP, or JPEG where WEBP is not available); a 16 MB phone-sized PNG became a 109 KB WEBP in the test. PDFs are stored as they are: they are usually compressed already, and recompressing them would need a tool such as Ghostscript on the server.
+- **Emails:** the ticket goes to the Agesto team inbox (`Email__SuporteEmail`) with a copy to the Dono who opened it. Each team reply is also emailed to the Dono.
+- **Follow-up:** the Dono sees each ticket's status (Aberto, Em andamento, Resolvido) and the team's replies in the tab.
+- **Superadmin:** a **Suporte** page lists every company's tickets, filtered by status. The team replies and moves the status; a reply to an open ticket moves it to "Em andamento" unless another status is chosen. Replies and status changes go to the admin audit log.
+
+**Why:** the launch plan needs a support channel (D14), and a ticket inside the panel keeps the history next to the company, instead of scattered across WhatsApp and email.
+
+**How it works:**
+- Tables `TicketsSuporte` and `RespostasTicketSuporte` (enums stored as text, RLS like the other tables). Company and author come from the token.
+- Dono: `GET/POST /api/suporte` and `GET /api/suporte/{id}`, only the company's own tickets. At most 10 tickets per company in 24 hours (429), to protect the email quota.
+- Team: `GET /api/admin/suporte?status=`, `GET /api/admin/suporte/{id}`, `POST /api/admin/suporte/{id}/respostas` and `PUT /api/admin/suporte/{id}/status`.
+- Everything the Dono writes is HTML-escaped in the emails.
+- Attachment storage: Supabase Storage, private bucket `suporte-anexos`, outside the database (the database keeps only name, type, size and path, in `AnexosTicketSuporte`). The API checks the real type by the file's first bytes, not by its name, and opens each file through a signed link valid for 10 minutes. The files are not attached to the emails; the emails say how many there are. Without `Storage__SupabaseUrl` and `Storage__ChaveSecreta`, tickets still work, but attachments are refused.
+
+**Pending:** the Dono cannot reply inside the ticket yet (a new ticket is needed); the team cannot attach files to a reply; the agent app has no support tab.
+
+---
+
+## DEC-61 — Margin per hour per service: the job's margin is split by service revenue
+
+**Status:** 🟢 Decided by Davi Oliveira on 24/11/2026 (KAN-29); in production since 24/11/2026 (PR #239, release #240) and tested by Davi. No migration.
+
+**Decision:** cost lives only on product lines (DEC-19), so each completed job's margin (`ValorTotal − CustoTotal`) is split among the job's services in proportion to each service's revenue; when the services in a job have no revenue, it is split equally. Margin per hour is that margin divided by the service hours from DEC-45, and stays empty when a fixed-price service has no duration.
+
+**Why:** it works with the data that already exists, needs no new field in the web or the app, and the service margins add up to the margin shown in Rentabilidade. A cost field on the service would need a migration and offline sync changes, and would only cover new jobs.
+
+**Impact:** `ServicoReceitaItem` gains `Margem` and `MargemPorHora` (also sent to the AI agent with the other metrics). The Relatórios page shows "margem R$ X/h" per service, and the CSV export gains the Margem and Margem por hora columns. Product revenue in a job counts towards its services' margin. A service deleted from the catalogue still takes its share of the split, so its margin does not go to the other services, but it is not listed (as with revenue).
+
+---
+
+## DEC-62 — Public showcase (Vitrine) and customer reviews: shows the business and its services, rated only by served customers
+
+**Status:** 🔵 Decided by Diego on 27/11/2026 as a **future plan, to implement later**. Not scheduled, out of the MVP launch scope (DEC-46). No code or migration yet.
+
+**Decision:** when Agesto gets a public showcase where customers find service providers (the "Vitrine"), it shows the **business and its services, not the people**, and its ratings come only from completed jobs:
+
+- **Who can review:** only a customer who was served. A review is tied to one completed atendimento (job); there is no open review form. One review per completed job.
+- **Company rating:** one rating per company, the average of its reviews, with more weight for recent ones. It is shown in the Vitrine only after about 5 reviews, so one or two early reviews do not define the business. Optional questions about the company (punctuality, cleanliness, etc.) can be added later to the same review form.
+- **Empresa (company) in the Vitrine:** shows its services, the area it serves and its single rating. It does not list its field agents: who goes to the customer is decided inside the company by the agenda and availability, and can change per service.
+- **Autônomo (self-employed) in the Vitrine:** shows its services and also the person's name and photo, because there the business is the person.
+- **Rating per agent:** exists only inside the panel, for the Dono (Owner) to follow the team. It is never public.
+- **Filter Empresa / Autônomo:** comes from the account type, set on the company, not from the people in it.
+- **Catalogue:** the Vitrine reuses the services already registered (`Servico`). The Dono picks which ones are shown and can add an optional "a partir de R$" (starting at) price. Nothing is shown by default.
+- **One person, several links:** a person has one login and can have several links, for example Agente of Empresa X and Dono of their own self-employed account. When signing in, they choose which one to work in. Reviews stay attached to the link where the job happened: a review of a job done for Empresa X counts for Empresa X (and, internally, for that agent's rating there), never for the person's self-employed profile. The profiles are not linked publicly.
+
+**Why:** the customer hires the business, not a specific employee, and in a company the person who shows up changes with the schedule. Rating only completed jobs keeps reviews honest (only real customers) and uses data Agesto already has. Weighting recent reviews lets a business recover from an old bad phase. Keeping each review on the link where it happened avoids mixing an employee's work for a company with their own self-employed business.
+
+**Prerequisite, to decide before the Vitrine:** today a user belongs to exactly one company (`Usuario.EmpresaId`, one email per account), so the same person cannot be Agente of one company and Dono of another with the same login. Supporting several links needs a user-to-company link table (with the profile per link), a company choice at sign-in, and the token carrying the chosen company. This is a data model change with its own decision and migration, and must come before the Vitrine. The account type (Empresa / Autônomo) is also a new field on `Empresa`.
+
+**Relation to other plans:** this replaces the "Avaliação depois do serviço" idea in TASKS.md ("Planos futuros", 13/11/2026; KAN-54) as the direction for reviews. The Google review link from that idea can still be offered to every customer, as Google's policy requires; the internal review described here is what feeds the Vitrine.
+
+**Open points:** where and how the customer leaves the review (link after the job, like the quote approval link idea); the exact weighting of recent reviews and the minimum number of reviews; moderation and the Dono's reply to a review; how the customer searches the Vitrine (service, area, distance); LGPD for the Autônomo's name and photo and for review texts.
+
+---
+
+## DEC-63 — AI phase 2: the Agente proposes changes to pending jobs; only the Dono confirms
+
+**Status:** 🟡 Decided by Davi Oliveira on 24/11/2026; implemented on branch `feature/KAN-97-ia-fase-2-acoes` (KAN-97), not in production yet. No migration.
+
+**Decision:** the Agente chat can propose four changes to a **pending** job (atendimento): complete it, cancel it, reschedule it (new day and/or time, in Brasília time) or change who attends it. Davi chose these four; marking as paid and quote status stay out of this phase.
+- The AI only proposes. The tool `propor_mudanca_atendimento` checks the request and returns a card; nothing is written by the API during the chat.
+- The panel shows the card with the exact change ("Data: 26 nov., 14:00 → 27 nov., 09:00", "Responsável: João → Lia") and the buttons **Confirmar** and **Descartar**.
+- **Confirmar** first reads the job again and writes only if it is still as in the proposal (pending, same date, same person); otherwise it says the job changed and asks for a new suggestion. It then calls the same `PUT /api/atendimento/{id}` the Atendimentos page uses, with the Dono's login, so the usual rules apply (the person must be active in the company; cancelling returns stock).
+- The tool refuses: jobs that are not pending, a date and time in the past, an inactive person or one outside the company, cancelling together with other changes, rescheduling together with completing, and "changes" that change nothing. At most 3 proposals per answer, shared with the WhatsApp drafts.
+
+**Why:** the owner can act on what the Agente found without leaving the chat, while the AI still never writes on its own (DEC-21). A card in the panel needs no new table or endpoint; a stored "pending action" on the API was the alternative, with a history of what the AI proposed, at the cost of a migration and more code.
+
+**Impact:** `AcaoAgenteResponse` gains the proposal fields (`AtendimentoId`, current and new date, status and person). `listar_atendimentos` now also returns the time and the person's id. The prompt now says the AI never writes and must say a change is proposed, never done. Still open: phase 3 (proactive summaries and alerts).
