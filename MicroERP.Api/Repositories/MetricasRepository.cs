@@ -7,6 +7,9 @@ using MicroERP.Api.Services;
 
 namespace MicroERP.Api.Repositories;
 
+// O periodo das metricas usa a data do servico, DataAgendada ?? DataRegistro: a mesma
+// referencia das listas. Um atendimento agendado para dezembro e registrado (ou convertido)
+// em novembro entra no faturamento de dezembro (E2E-10).
 public sealed class MetricasRepository : IMetricasRepository
 {
     private const int TopProdutos = 5;
@@ -29,15 +32,15 @@ public sealed class MetricasRepository : IMetricasRepository
             .Where(a => a.EmpresaId == empresaId
                         && a.DeletedAt == null
                         && a.Status == StatusAtendimento.Concluido
-                        && a.DataRegistro >= de
-                        && a.DataRegistro <= ate)
-            .Select(a => new { a.ValorTotal, a.CustoTotal, a.DataRegistro })
+                        && (a.DataAgendada ?? a.DataRegistro) >= de
+                        && (a.DataAgendada ?? a.DataRegistro) <= ate)
+            .Select(a => new { a.ValorTotal, a.CustoTotal, DataServico = a.DataAgendada ?? a.DataRegistro })
             .ToListAsync(cancellationToken);
 
         var faturamento = atendimentos.Sum(x => x.ValorTotal);
         // Mesma base do faturamento (produtos, serviços e avulsos), agrupada pelo dia de Brasília.
         var receitaPorDia = atendimentos
-            .GroupBy(x => FusoBrasilia.DiaLocal(x.DataRegistro))
+            .GroupBy(x => FusoBrasilia.DiaLocal(x.DataServico))
             .Select(g => new ReceitaDiaPonto { Dia = g.Key, Valor = g.Sum(x => x.ValorTotal) })
             .OrderBy(p => p.Dia)
             .ToList();
@@ -73,12 +76,12 @@ public sealed class MetricasRepository : IMetricasRepository
                   && ip.DeletedAt == null
                   && p.DeletedAt == null
                   && a.Status == StatusAtendimento.Concluido
-                  && a.DataRegistro >= de
-                  && a.DataRegistro <= ate
+                  && (a.DataAgendada ?? a.DataRegistro) >= de
+                  && (a.DataAgendada ?? a.DataRegistro) <= ate
             select new
             {
                 AtendimentoId = a.Id,
-                a.DataRegistro,
+                DataServico = a.DataAgendada ?? a.DataRegistro,
                 ip.ProdutoId,
                 p.Nome,
                 ip.Quantidade,
@@ -104,7 +107,7 @@ public sealed class MetricasRepository : IMetricasRepository
             .ToList();
 
         var receitaPorPeriodo = linhas
-            .GroupBy(x => x.DataRegistro.Date)
+            .GroupBy(x => x.DataServico.Date)
             .Select(g => new FaturamentoPontoPeriodo
             {
                 Data = g.Key,
@@ -133,14 +136,16 @@ public sealed class MetricasRepository : IMetricasRepository
                   && a.DeletedAt == null
                   && isv.DeletedAt == null
                   && a.Status == StatusAtendimento.Concluido
-                  && a.DataRegistro >= de
-                  && a.DataRegistro <= ate
+                  && (a.DataAgendada ?? a.DataRegistro) >= de
+                  && (a.DataAgendada ?? a.DataRegistro) <= ate
             select new
             {
                 isv.AtendimentoId,
                 isv.ServicoId,
                 s.Descricao,
                 s.TipoCobranca,
+                // Tipo da época do lançamento: as horas do passado não mudam com o catálogo (E2E-12).
+                TipoDoItem = isv.TipoCobranca,
                 s.DuracaoMinutos,
                 isv.Quantidade,
                 isv.Subtotal,
@@ -181,6 +186,9 @@ public sealed class MetricasRepository : IMetricasRepository
                 g.Key.TipoCobranca,
                 g.Key.DuracaoMinutos,
                 Quantidade = g.Sum(x => x.Linha.Quantidade),
+                // Uma linha sem como medir o tempo deixa o total de horas desconhecido.
+                Horas = g.Aggregate((decimal?)0m, (soma, x) =>
+                    soma + HorasTrabalhadas(x.Linha.TipoDoItem, x.Linha.Quantidade, x.Linha.DuracaoMinutos)),
                 Receita = g.Sum(x => x.Linha.Subtotal),
                 Margem = g.Sum(x => x.Margem)
             })
@@ -189,7 +197,7 @@ public sealed class MetricasRepository : IMetricasRepository
         var receitaPorServico = grouped
             .Select(x =>
             {
-                var horas = HorasTrabalhadas(x.TipoCobranca, x.Quantidade, x.DuracaoMinutos);
+                var horas = x.Horas;
                 var margem = Math.Round(x.Margem, 2);
                 return new ServicoReceitaItem
                 {
@@ -239,8 +247,8 @@ public sealed class MetricasRepository : IMetricasRepository
                   && a.DeletedAt == null
                   && ip.DeletedAt == null
                   && a.Status != StatusAtendimento.Cancelado
-                  && a.DataRegistro >= de
-                  && a.DataRegistro <= ate
+                  && (a.DataAgendada ?? a.DataRegistro) >= de
+                  && (a.DataAgendada ?? a.DataRegistro) <= ate
             group ip.Quantidade by ip.ProdutoId into g
             select new { ProdutoId = g.Key, Unidades = g.Sum(x => x) })
             .ToListAsync(cancellationToken);
@@ -255,7 +263,7 @@ public sealed class MetricasRepository : IMetricasRepository
                   && a.DeletedAt == null
                   && ip.DeletedAt == null
                   && a.Status != StatusAtendimento.Cancelado
-            group a.DataRegistro by ip.ProdutoId into g
+            group (a.DataAgendada ?? a.DataRegistro) by ip.ProdutoId into g
             select new { ProdutoId = g.Key, UltimaVenda = g.Max(d => d) })
             .ToListAsync(cancellationToken);
 

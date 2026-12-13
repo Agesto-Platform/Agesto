@@ -79,3 +79,35 @@ describe('OrcamentoForm — quantidade da empreitada', () => {
     expect(screen.getAllByText('R$ 300,00').length).toBeGreaterThan(0)
   })
 })
+
+// E2E-13 e UX-09: o custo da linha chega na API, e o cliente pode vir já escolhido.
+describe('OrcamentoForm — custo da linha e cliente inicial', () => {
+  it('envia o custo da linha e mostra a margem prevista', async () => {
+    get.mockResolvedValue({ itens: [], pagina: 1, tamanho: 20, total: 0 })
+    const onSubmit = vi.fn()
+    const cliente = { id: 7, uuid: 'c7', nome: 'Maria', telefone: null, cpf: '1', logradouro: null, numero: null, bairro: null, cidade: null, cep: null, createdAt: '', updatedAt: '' } as unknown as import('../../types/api').Cliente
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <OrcamentoForm onSubmit={onSubmit} submitting={false} onCancel={vi.fn()} clienteInicial={cliente} />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'avulso')
+    await user.type(screen.getByLabelText('Descrição'), 'Mão de obra extra')
+    await user.type(screen.getByLabelText('Preço unit.'), '200')
+    await user.type(screen.getByLabelText(/Custo da linha/), '80')
+    await user.click(screen.getByRole('button', { name: 'Adicionar item' }))
+
+    expect(screen.getByText('Margem prevista')).toBeInTheDocument()
+    expect(screen.getAllByText('R$ 120,00').length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: 'Criar orçamento' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clienteId: 7,
+        itens: [expect.objectContaining({ descricao: 'Mão de obra extra', precoUnitario: 200, custo: 80 })],
+      }),
+    )
+  })
+})

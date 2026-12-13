@@ -2,8 +2,14 @@
   "expo": {
     "name": "Agesto",
     "slug": "agesto",
-    "owner": "agesto",
+    "owner": "agesto-platform",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/523deb8e-a072-4642-8009-5aa3b991f983"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "agesto",
@@ -14,7 +20,7 @@
     "android": {
       "package": "br.com.agesto.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1D4E6B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -43,6 +49,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "523deb8e-a072-4642-8009-5aa3b991f983"
+      }
     }
   }
 }

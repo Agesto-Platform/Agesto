@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@jest/globals'
 import { createMemoryDb } from './memoryDb'
-import type { Cliente } from '@/types/api'
+import type { AgendaItem, Cliente } from '@/types/api'
 
 const cliente = (id: number, nome: string): Cliente => ({
   id, uuid: `u${id}`, nome, telefone: null, cpf: '00000000000',
@@ -43,9 +43,11 @@ describe('memoryDb', () => {
     await db.setMeta('lastSync', '2026-08-05')
     expect(await db.getMeta('lastSync')).toBe('2026-08-05')
     await db.saveClientes([cliente(1, 'A')])
+    await db.saveHistorico([{ id: 7, clienteNome: 'A' } as unknown as AgendaItem])
     await db.reset()
     expect(await db.getMeta('lastSync')).toBeNull()
     expect(await db.getClientes()).toHaveLength(0)
+    expect(await db.getHistorico()).toHaveLength(0)
   })
 
   it('cliente offline entra pendente e vira sincronizado', async () => {

@@ -29,14 +29,17 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
     private readonly IHostEnvironment _ambiente;
     private readonly PasswordHasher<Usuario> _hasher = new();
     private readonly PasswordHasher<AdminPlataforma> _hasherAdmin = new();
+    private readonly ITentativasDeLogin _tentativas;
 
     public RedefinicaoSenhaService(
         AppDbContext db,
         IFilaDeEmails fila,
         IOptions<EmailOptions> options,
         ILogger<RedefinicaoSenhaService> logger,
-        IHostEnvironment ambiente)
+        IHostEnvironment ambiente,
+        ITentativasDeLogin? tentativas = null)
     {
+        _tentativas = tentativas ?? TentativasDeLogin.Isolada();
         _db = db;
         _fila = fila;
         _options = options.Value;
@@ -91,6 +94,7 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
         // Quem provou ter acesso ao email sai do bloqueio por senhas erradas (DEC-43).
         usuario.TentativasLoginFalhas = 0;
         usuario.BloqueadoAte = null;
+        _tentativas.Liberar(TentativasDeLogin.Painel, usuario.Email);
         // Senha nova encerra as sessões abertas, inclusive a de quem roubou a antiga (SEG-01).
         usuario.VersaoSessao++;
         usuario.UpdatedAt = agora;
@@ -111,6 +115,7 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
             throw new TokenRedefinicaoInvalidoException();
 
         admin.Senha = _hasherAdmin.HashPassword(admin, request.NovaSenha);
+        _tentativas.Liberar(TentativasDeLogin.Admin, admin.Email);
         admin.EmailConfirmadoEm ??= agora;
         admin.UpdatedAt = agora;
 

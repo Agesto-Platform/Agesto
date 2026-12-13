@@ -11,7 +11,10 @@ public sealed class PaginacaoQuery
     public const int TamanhoPadrao = 20;
     public const int TamanhoMaximo = 100;
 
-    [Range(1, int.MaxValue, ErrorMessage = "Página inválida.")]
+    // Teto: página × tamanho cabe no OFFSET (int); acima disso o banco dava 500 (PAG-01).
+    public const int PaginaMaxima = 1_000_000;
+
+    [Range(1, PaginaMaxima, ErrorMessage = "Página inválida.")]
     public int? Pagina { get; set; }
 
     [Range(1, TamanhoMaximo, ErrorMessage = "O tamanho da página deve ficar entre 1 e 100.")]

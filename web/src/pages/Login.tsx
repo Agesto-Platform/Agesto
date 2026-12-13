@@ -104,7 +104,7 @@ export function Login() {
     }
     setLoading(true)
     try {
-      await login(email, senha)
+      await login(email, senha, manter)
       seguir()
     } catch (err) {
       setLoading(false)

@@ -27,7 +27,11 @@
 /* 1 · Azul petróleo (padrão) — ancora: azul petróleo 202°.
    Uma cor só para agir; o resto é branco, cinza bem claro e o próprio azul
    petróleo em transparência (selecionado ~8%, suave ~12%). Verde, âmbar e
-   vermelho só em selos de estado. Texto ink..ink-3 passa AA sobre surface e shell. */
+   vermelho só em selos de estado.
+   Contraste (WCAG AA, 4,5:1), nas três paletas: no claro, ink..ink-3 passa sobre
+   surface, surface-2, shell, hover e selected; no escuro, ink-3 passa sobre surface,
+   surface-2 e shell, mas não sobre selected (lá o .muted usa ink-2, ver agesto.css).
+   Ao mexer numa cor de texto, recalcule contra esses fundos de cada paleta. */
 :root,
 [data-palette="petroleo"] {
   --canvas: #EEF1F3; --shell: #F8F9FA; --surface: #FFFFFF; --surface-2: #F6F7F9;
@@ -67,7 +71,7 @@
 [data-palette="marinho"] {
   --canvas: #E6E3DC; --shell: #F3F1ED; --surface: #FDFCFA; --surface-2: #F6F4EF;
   --hover: #EEEBE4; --selected: #E3E7F1; --line: #E8E5DE; --line-strong: #D6D2C8;
-  --ink: #18233F; --ink-2: #4C5672; --ink-3: #687089;
+  --ink: #18233F; --ink-2: #4C5672; --ink-3: #5C647C; /* ink-3 era #687089 (4,36:1 no shell); agora 5,22:1 */
   --brand: #283E72; --brand-ink: #F3F1ED; --brand-hover: #1F3260; --brand-soft: #E1E6F2;
   --accent: #D62D32; --accent-ink: #FFFFFF; --accent-soft: #F9DEDC; --accent-fg: #A3171C;
   --signal: #0E2A7F; --signal-soft: #DDE2F2;
@@ -107,7 +111,7 @@
 
   --ink: #10292B;
   --ink-2: #48615F;
-  --ink-3: #7D8B87;
+  --ink-3: #5C6A66;           /* era #7D8B87 (3,1:1 no shell); agora 4,95:1 */
 
   --brand: #0F4448;           /* petroleo */
   --brand-ink: #F5EFE6;

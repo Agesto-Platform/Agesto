@@ -257,6 +257,97 @@ public sealed class SyncServiceTests
         Assert.Null(at.DataAgendada); // Fixa: agendamento vindo do agente é ignorado no servidor
     }
 
+    // API-05/MOB-03: um registro inválido é recusado sozinho; o resto da leva entra.
+    [Fact]
+    public async Task DescargaAsync_ClienteInvalido_RecusaSoEleEGravaORestoDaLeva()
+    {
+        await using var db = CreateContext();
+        SeedCliente(db, id: 1, empresaId: 1);
+        await db.SaveChangesAsync();
+        var clienteRuim = Guid.NewGuid();
+        var atendimento = Guid.NewGuid();
+
+        var req = new SyncDescargaRequest
+        {
+            Clientes = [new ClienteCreateRequest { Uuid = clienteRuim, Nome = "Telefone longo", Cpf = "52998224725", Telefone = new string('9', 28) }],
+            Atendimentos = [new AtendimentoSyncRequest { Uuid = atendimento, DataRegistro = DateTime.UtcNow, Status = StatusAtendimento.Pendente, ClienteId = 1 }],
+        };
+
+        var res = await BuildSync(db).DescargaAsync(1, 1, req, CancellationToken.None);
+
+        Assert.Equal(1, res.AtendimentosImportados);
+        Assert.Contains(atendimento, res.AtendimentosSincronizados);
+        Assert.Equal(0, res.ClientesImportados);
+        var recusa = Assert.Single(res.Recusas);
+        Assert.Equal(clienteRuim, recusa.Uuid);
+        Assert.Equal("Telefone deve ter no máximo 20 caracteres.", recusa.Motivo);
+    }
+
+    [Fact]
+    public async Task DescargaAsync_ItemInvalido_RecusaSoOAtendimentoDele()
+    {
+        await using var db = CreateContext();
+        SeedCliente(db, id: 1, empresaId: 1);
+        await db.SaveChangesAsync();
+        var ruim = Guid.NewGuid();
+        var bom = Guid.NewGuid();
+
+        var req = new SyncDescargaRequest
+        {
+            Atendimentos =
+            [
+                new AtendimentoSyncRequest
+                {
+                    Uuid = ruim, DataRegistro = DateTime.UtcNow, Status = StatusAtendimento.Pendente, ClienteId = 1,
+                    ItensProduto = [new ItemProdutoSyncRequest { Descricao = "Cabo", PrecoUnitario = -5m, Quantidade = 1 }],
+                },
+                new AtendimentoSyncRequest { Uuid = bom, DataRegistro = DateTime.UtcNow, Status = StatusAtendimento.Pendente, ClienteId = 1 },
+            ],
+        };
+
+        var res = await BuildSync(db).DescargaAsync(1, 1, req, CancellationToken.None);
+
+        Assert.Equal([bom], res.AtendimentosSincronizados);
+        var recusa = Assert.Single(res.Recusas);
+        Assert.Equal(ruim, recusa.Uuid);
+        Assert.Equal("Valor unitário inválido.", recusa.Motivo);
+    }
+
+    // API-04: sem uuid, o reenvio seria tomado por duplicata e o atendimento se perderia.
+    [Fact]
+    public async Task DescargaAsync_AtendimentoSemUuid_EhRecusado()
+    {
+        await using var db = CreateContext();
+        SeedCliente(db, id: 1, empresaId: 1);
+        await db.SaveChangesAsync();
+
+        var req = new SyncDescargaRequest
+        {
+            Atendimentos = [new AtendimentoSyncRequest { Uuid = Guid.Empty, DataRegistro = DateTime.UtcNow, Status = StatusAtendimento.Pendente, ClienteId = 1 }],
+        };
+
+        var res = await BuildSync(db).DescargaAsync(1, 1, req, CancellationToken.None);
+
+        Assert.Equal(0, res.AtendimentosImportados);
+        Assert.Empty(res.AtendimentosSincronizados);
+        Assert.Contains(res.Erros, e => e.Contains("identificador inválido."));
+        Assert.Equal(0, await db.Atendimentos.CountAsync());
+    }
+
+    [Fact]
+    public void DescargaRequest_LevaAcimaDoLimite_EhInvalida()
+    {
+        var req = new SyncDescargaRequest
+        {
+            Atendimentos = Enumerable.Range(0, SyncDescargaRequest.MaxAtendimentos + 1)
+                .Select(_ => new AtendimentoSyncRequest { Uuid = Guid.NewGuid() }).ToList(),
+        };
+
+        var erros = req.Validate(new System.ComponentModel.DataAnnotations.ValidationContext(req)).ToList();
+
+        Assert.Equal("Máximo de 500 atendimentos por sincronização.", Assert.Single(erros).ErrorMessage);
+    }
+
     [Theory]
     [InlineData(1900)]
     [InlineData(2999)]
@@ -866,7 +957,7 @@ public sealed class SyncServiceTests
     {
         var clienteRepo = new ClienteRepository(db);
         return new SyncService(
-            db,
+            new SyncRepository(db),
             new ClienteService(clienteRepo),
             clienteRepo,
             new ProdutoRepository(db),

@@ -12,6 +12,7 @@ export function TextField({
   maxLength,
   autoComplete,
   inputMode,
+  max,
 }: {
   label: string
   value: string
@@ -24,6 +25,8 @@ export function TextField({
   maxLength?: number
   autoComplete?: string
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
+  /** Limite de data ou número (ex.: hoje, para algo que já aconteceu). */
+  max?: string
 }) {
   const id = useId()
   return (
@@ -42,6 +45,7 @@ export function TextField({
         maxLength={maxLength}
         autoComplete={autoComplete}
         inputMode={inputMode}
+        max={max}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? id + '-msg' : undefined}
       />

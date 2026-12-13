@@ -84,6 +84,44 @@ public sealed class RecebimentoAtendimentoTests
         Assert.Null(voltou.FormaPagamento);
     }
 
+    // E2E-11: guarda o valor do dia, recusa data futura e cancelar limpa o recebimento.
+    [Fact]
+    public async Task Recebimento_GuardaOValorDoDia()
+    {
+        await using var db = await Contexto();
+        var pago = await Servico(db).RegistrarRecebimentoAsync(1, 1,
+            new AtendimentoRecebimentoRequest { PagoEm = new DateOnly(2026, 11, 13), Forma = FormaRecebimento.Pix }, CancellationToken.None);
+
+        Assert.Equal(350m, pago.ValorRecebido);
+        Assert.Equal(350m, (await db.Atendimentos.SingleAsync(a => a.Id == 1)).ValorRecebido);
+    }
+
+    [Fact]
+    public async Task Recebimento_DataDepoisDeHoje_Recusa()
+    {
+        await using var db = await Contexto();
+        var depois = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => Servico(db).RegistrarRecebimentoAsync(1, 3,
+            new AtendimentoRecebimentoRequest { PagoEm = depois, Forma = FormaRecebimento.Pix }, CancellationToken.None));
+        Assert.Contains("depois de hoje", ex.Message);
+    }
+
+    [Fact]
+    public async Task Cancelar_LimpaORecebimento()
+    {
+        await using var db = await Contexto();
+        var servico = Servico(db);
+        await servico.RegistrarRecebimentoAsync(1, 3,
+            new AtendimentoRecebimentoRequest { PagoEm = new DateOnly(2026, 11, 13), Forma = FormaRecebimento.Pix }, CancellationToken.None);
+
+        var cancelado = await servico.UpdateAsync(1, 3, new AtendimentoUpdateRequest { Status = StatusAtendimento.Cancelado }, CancellationToken.None);
+
+        Assert.Null(cancelado.PagoEm);
+        Assert.Null(cancelado.FormaPagamento);
+        Assert.Null(cancelado.ValorRecebido);
+    }
+
     [Fact]
     public async Task Recusa_Cancelado_SemForma_EDeOutraEmpresa()
     {

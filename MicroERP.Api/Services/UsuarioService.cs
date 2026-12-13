@@ -15,9 +15,12 @@ public sealed class UsuarioService : IUsuarioService
     private readonly IConviteService _convites;
     private readonly IAssinaturaService _assinaturas;
     private readonly PasswordHasher<Usuario> _passwordHasher = new();
+    private readonly ITentativasDeLogin _tentativas;
 
-    public UsuarioService(IUsuarioRepository usuarioRepository, IConviteService convites, IAssinaturaService assinaturas)
+    public UsuarioService(IUsuarioRepository usuarioRepository, IConviteService convites, IAssinaturaService assinaturas,
+        ITentativasDeLogin? tentativas = null)
     {
+        _tentativas = tentativas ?? TentativasDeLogin.Isolada();
         _usuarioRepository = usuarioRepository;
         _convites = convites;
         _assinaturas = assinaturas;
@@ -124,6 +127,7 @@ public sealed class UsuarioService : IUsuarioService
         usuario.EmailConfirmadoEm ??= agora;
         usuario.TentativasLoginFalhas = 0;
         usuario.BloqueadoAte = null;
+        _tentativas.Liberar(TentativasDeLogin.Painel, usuario.Email);
         // A senha definida pelo Dono derruba as sessões abertas no celular do agente (SEG-01).
         usuario.VersaoSessao++;
         usuario.UpdatedAt = agora;

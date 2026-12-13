@@ -10,5 +10,7 @@ public interface IItemProdutoRepository
     Task<decimal> SumSubtotalByAtendimentoAsync(long atendimentoId, CancellationToken cancellationToken);
     Task<decimal> SumCustoByAtendimentoAsync(long atendimentoId, CancellationToken cancellationToken);
     Task AddAsync(ItemProduto itemProduto, CancellationToken cancellationToken);
+    /// <summary>Relê do banco os valores de um item já carregado.</summary>
+    Task RecarregarAsync(ItemProduto itemProduto, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -28,6 +28,8 @@ interface DraftItem {
   label: string
   quantidade: number
   precoUnitario: number
+  /** Custo total da linha (opcional): alimenta a margem prevista (E2E-13). */
+  custo: number | null
 }
 
 function servicoPreco(s: Servico): number | undefined {
@@ -39,14 +41,17 @@ export function OrcamentoForm({
   submitting,
   serverError,
   onCancel,
+  clienteInicial = null,
 }: {
   onSubmit: (input: OrcamentoInput) => void
   submitting: boolean
   serverError?: string | null
   onCancel: () => void
+  /** "Novo orçamento" a partir de um cliente (UX-09): já vem escolhido. */
+  clienteInicial?: Cliente | null
 }) {
   // PAG-01 fase 2: cliente, produto e serviço vêm da busca no servidor, inteiros.
-  const [cliente, setCliente] = useState<Cliente | null>(null)
+  const [cliente, setCliente] = useState<Cliente | null>(clienteInicial)
   const [status, setStatus] = useState<StatusOrcamento>('Rascunho')
   const [itens, setItens] = useState<DraftItem[]>([])
   const [errors, setErrors] = useState<{ cliente?: string; itens?: string }>({})
@@ -58,9 +63,12 @@ export function OrcamentoForm({
   const [descricao, setDescricao] = useState('')
   const [quantidade, setQuantidade] = useState<number | undefined>(1)
   const [preco, setPreco] = useState<number | undefined>(undefined)
+  const [custo, setCusto] = useState<number | undefined>(undefined)
   const [draftError, setDraftError] = useState<string | null>(null)
 
   const total = itens.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0)
+  const temCusto = itens.some((i) => i.custo != null)
+  const custoTotal = itens.reduce((s, i) => s + (i.custo ?? 0), 0)
 
   const permiteServico = (useConfiguracao().data?.tipoOperacao ?? 'Hibrido') !== 'Venda'
   useEffect(() => {
@@ -88,6 +96,7 @@ export function OrcamentoForm({
           label: s.produtoNome,
           quantidade: s.quantidadePadrao,
           precoUnitario: s.produtoPreco ?? 0,
+          custo: null,
         })),
     ])
   }
@@ -98,6 +107,7 @@ export function OrcamentoForm({
     setServicoSel(null)
     setDescricao('')
     setPreco(undefined)
+    setCusto(undefined)
     setDraftError(null)
   }
 
@@ -115,6 +125,7 @@ export function OrcamentoForm({
     const qtd = empreitada ? 1 : quantidade
     if (!qtd || qtd < 1) return setDraftError('Quantidade inválida.')
     if (preco === undefined || preco < 0) return setDraftError('Preço inválido.')
+    if (custo !== undefined && custo < 0) return setDraftError('Custo inválido.')
 
     let produtoId: number | null = null
     let servicoId: number | null = null
@@ -145,6 +156,7 @@ export function OrcamentoForm({
         label,
         quantidade: qtd,
         precoUnitario: preco,
+        custo: custo ?? null,
       },
     ])
     setProdutoSel(null)
@@ -152,6 +164,7 @@ export function OrcamentoForm({
     setDescricao('')
     setQuantidade(1)
     setPreco(undefined)
+    setCusto(undefined)
   }
 
   function removeItem(key: string) {
@@ -175,6 +188,7 @@ export function OrcamentoForm({
         descricao: i.descricao,
         quantidade: i.quantidade,
         precoUnitario: i.precoUnitario,
+        custo: i.custo,
       })),
     })
   }
@@ -233,6 +247,7 @@ export function OrcamentoForm({
                             <span className="strong">{i.label}</span>
                             <span className="sub">
                               {t.label} · {brl(i.precoUnitario, true)} un.
+                              {i.custo != null && ` · custo ${brl(i.custo, true)}`}
                             </span>
                           </span>
                         </div>
@@ -308,6 +323,14 @@ export function OrcamentoForm({
           />
           <NumberField label="Preço unit." prefix="R$" step={0.01} value={preco} onChange={setPreco} />
         </div>
+        <NumberField
+          label="Custo da linha (opcional)"
+          prefix="R$"
+          step={0.01}
+          value={custo}
+          onChange={setCusto}
+          hint="Quanto esta linha custa para você (material, terceiro). Entra na margem prevista."
+        />
         {draftError && (
           <span className="field-err" role="alert">
             {draftError}
@@ -322,6 +345,12 @@ export function OrcamentoForm({
         <dl className="kv" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
           <dt>Total</dt>
           <dd style={{ fontWeight: 600, fontSize: 15 }}>{brl(total, true)}</dd>
+          {temCusto && (
+            <>
+              <dt>Margem prevista</dt>
+              <dd>{brl(total - custoTotal, true)}</dd>
+            </>
+          )}
         </dl>
       </div>
 

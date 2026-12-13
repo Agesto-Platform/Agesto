@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AppShell } from './layout/AppShell'
+import { AvisoNovaVersao } from './layout/AvisoNovaVersao'
+import { BarreiraDaRota } from './layout/ErroDeTela'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { Login } from './pages/Login'
 import { Dashboard } from './pages/Dashboard'
@@ -39,6 +41,21 @@ const AdminEquipePage = lazy(() => import('./admin/AdminEquipePage').then((m) =>
 const AdminSuportePage = lazy(() => import('./admin/AdminSuportePage').then((m) => ({ default: m.AdminSuportePage })))
 
 export default function App() {
+  return (
+    <>
+      {/* Fora do painel (login, manual, página de venda) a barreira fica aqui; dentro dele,
+          o AppShell e o AdminLayout têm a sua, para o menu continuar na tela. */}
+      <BarreiraDaRota>
+        <Rotas />
+      </BarreiraDaRota>
+      {/* Em todas as telas, inclusive login e manual. Fica fora da barreira para
+          continuar na tela quando uma tela quebra. */}
+      <AvisoNovaVersao />
+    </>
+  )
+}
+
+function Rotas() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

@@ -96,7 +96,7 @@ Técnico instala 2 aparelhos de AC (R$600/máquina):
 
 ## DEC-06 — Conflito de Cliente na sincronização: última escrita vence
 
-**Status:** Decidido
+**Status:** Decidido. **Update 10/12/2026 (DOC-02): not implemented, replaced by DEC-33.** The Descarga only imports new clients (an existing `Uuid` is just confirmed; a repeated CPF links to the existing client and the device's data is dropped), the app cannot edit a synced client, and a visit's completion follows the status (it only leaves `Pendente`), not `UpdatedAt`. If editing synced clients in the app is ever built, this decision has to be revisited.
 
 **Decisão:** Quando o mesmo cliente é editado no Web e no Mobile offline simultaneamente, o registro com `UpdatedAt` mais recente prevalece.
 
@@ -158,6 +158,11 @@ public enum StatusAtendimento { Pendente, Concluido, Cancelado }
 **Motivo:** Auth tem particularidades (criação encadeada de Empresa + Usuario + Configuracao) que tornam o Repository menos natural aqui.
 
 **Ação planejada:** Criar `IUsuarioRepository` para padronizar com os demais Services. Baixa urgência.
+
+**Update 10/12/2026 (COD-01, rule decided by Davi Oliveira):** the exception is no longer only `AuthService`. The rule is:
+- **May use `AppDbContext` directly:** authentication and sessions (`AuthService`, `AdminAuthService`, `RedefinicaoSenhaService`, `ConviteService`), the platform area (`AdminEmpresaService`, `AssinaturaService`, `SuporteService`, `UsoIaService`) and background workers. They work across companies or on accounts, not on one company's operational data.
+- **Must go through a repository:** any query on a company's operational data (clients, products, services, visits, quotes, items, settings). Every one of these queries filters `EmpresaId`.
+- Moved in this change: the sync Carga and the Descarga checks now live in `SyncRepository` (the uuid lookups are the only queries that look at other companies, to refuse a uuid that already belongs to one, and they return only ids), and `OrcamentoService` checks the product and service through `IOrcamentoRepository`. Transactions go through the repository too.
 
 ---
 
@@ -853,6 +858,8 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 
 **Impacto:** colunas `Usuarios.TentativasLoginFalhas` e `Usuarios.BloqueadoAte`. Quem sabe o email de alguém consegue bloquear essa conta por 15 minutos; o limite por IP reduz o abuso.
 
+**Update 10/12/2026 (SEG-05):** the lock is now per email **and IP**, kept in memory (`TentativasDeLogin`), for the panel and for the superadmin login alike. Five wrong passwords from one IP lock that email on that IP for 15 minutes; the account owner still gets in from another device, so knowing someone's email no longer locks them out. An email without an account locks the same way, so the 423 no longer reveals which emails exist. A new password (email link, password set by the Dono or by the Agesto team) still unlocks right away, on every IP. The columns `TentativasLoginFalhas` and `BloqueadoAte` stay in the database but no longer lock anything. Limits: the count restarts if the API restarts (the per-IP rate limit still applies), and an email alert to the owner was left out.
+
 ---
 
 ## DEC-44 — Exclusão da própria conta com anonimização
@@ -1000,6 +1007,10 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 **Risco aceito:** um XSS que passe pela CSP leva um token válido por até 30 dias (DEC-50 e DEC-52), e trocar a senha ainda não derruba as sessões abertas. *Since 24/11/2026 (SEG-01), changing the password does sign out the other sessions.*
 
 **Revisar quando acontecer o primeiro destes:** domínio próprio do Agesto, primeiro cliente pagante ou fim da fase de contas de teste. Nesse ponto, migrar o web para cookie httpOnly.
+
+**Update 10/12/2026 (SEG-08, SEG-09 and UX-11, Davi's choice "mitigate without a domain"):** the httpOnly cookie still waits for the own domain (KAN-16). Meanwhile:
+- the admin token moved to `sessionStorage` (it is gone when the tab closes and other tabs cannot read it) and is valid for 8 hours by default (`Admin__ExpiresMinutes`, was 24 hours). A deactivated admin loses the session on the next request.
+- the panel's "Manter conectado" now works: checked keeps the token in `localStorage`, as before; unchecked keeps it in `sessionStorage`, so the session ends when the browser tab closes.
 
 **Até lá:**
 - não remover nem afrouxar a CSP de `web/public/_headers`;

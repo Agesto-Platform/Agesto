@@ -31,7 +31,7 @@ Venda de produtos existe como recurso secundário ("plus"), habilitado conforme 
 ## Destaques técnicos
 
 - **Multi-tenant** — isolamento por `EmpresaId` derivado do JWT (nunca do body); toda query filtra por empresa.
-- **Offline-first** — o app de campo opera sem rede; sincronização por *Carga/Descarga* com resolução last-write-wins, envio por atendimento e pendências preservadas quando algo falha (DEC-33).
+- **Offline-first** — o app de campo opera sem rede; sincronização por *Carga/Descarga*, com cliente novo criado no aparelho por UUID, envio por atendimento e pendências preservadas quando algo falha (DEC-33).
 - **Camada de métricas determinística** — números (receita, margem, estoque) são agregados no banco; a **IA nativa** apenas interpreta esses números, nunca os calcula.
 - **Margem por atendimento** — custo preenchível pelo prestador; `Margem = ValorTotal − CustoTotal`.
 - **Conversão transacional** de orçamento em atendimento (baixa de estoque só na conversão).
@@ -90,23 +90,30 @@ O fluxo da equipe é `feature/* → develop → main`. Alterações entram por p
 ## Rodando o backend
 
 > Pré-requisitos: .NET 10 SDK e um PostgreSQL acessível.
+>
+> The full local guide (Postgres, API, web and mobile against a local database) is [`deploy/README.md` §8](deploy/README.md#8-ambiente-local-testar-a-develop). The web and the app have their own guides: [`web/README.md`](web/README.md) and [`mobile/README.md`](mobile/README.md).
 
 ```bash
 git clone https://github.com/Agesto-Platform/Agesto.git
-cd Agesto/MicroERP.Api
+cd Agesto
+docker compose up -d        # local Postgres on localhost:5433 (user, password and database "agesto")
+cd MicroERP.Api
 
 # configurar segredos locais (NÃO versionados)
 cp appsettings.Development.json.example appsettings.Development.json
 # editar: connection string do Postgres + uma chave JWT (mín. 32 bytes)
+# to create the first company, also set "Auth": { "RegistrationKey": "<any local value>" }
+# (without it, POST /api/auth/register answers 404); see deploy/README.md §8
 
 dotnet tool install -g dotnet-ef   # uma vez; versão 10.x
 dotnet ef database update   # cria o schema
 dotnet run                  # Swagger em http://localhost:5xxx/swagger
 ```
 
-Rodar os testes:
+Rodar os testes (from the repository root, where the `.sln` is):
 
 ```bash
+cd ..
 dotnet test MicroERP.sln
 ```
 

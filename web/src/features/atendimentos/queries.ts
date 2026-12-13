@@ -14,6 +14,7 @@ import type {
   Pagina,
   StatusAtendimento,
 } from '../../types/api'
+import { useMutacaoUnica } from '../../lib/mutacaoUnica'
 
 const LIST = ['atendimento', 'list'] as const
 const PATH = '/api/atendimento'
@@ -56,7 +57,7 @@ export function useAtendimento(id: number | null) {
 
 export function useCreateAtendimento() {
   const qc = useQueryClient()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (body: AtendimentoInput) => api.post<Atendimento>(PATH, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: LIST }),
   })
@@ -117,7 +118,7 @@ function invalidateItens(qc: QueryClient, atId: number) {
 
 export function useAddItemProduto(atId: number) {
   const qc = useQueryClient()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (body: ItemProdutoInput) => api.post<ItemProdutoResp>('/api/itemproduto', body),
     onSuccess: () => invalidateItens(qc, atId),
   })
@@ -125,7 +126,7 @@ export function useAddItemProduto(atId: number) {
 
 export function useAddItemServico(atId: number) {
   const qc = useQueryClient()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: (body: ItemServicoInput) => api.post<ItemServicoResp>('/api/itemservico', body),
     onSuccess: () => invalidateItens(qc, atId),
   })
