@@ -17,7 +17,7 @@ public sealed class RotulosItensTests
     public async Task ItensServico_TrazemDescricaoECobranca_MesmoDeServicoExcluido()
     {
         await using var db = await SeedAsync();
-        db.ItemServicos.Add(new ItemServico { Id = 1, Uuid = Guid.NewGuid(), AtendimentoId = 1, ServicoId = 2, Quantidade = 1 });
+        db.ItemServicos.Add(new ItemServico { Id = 1, Uuid = Guid.NewGuid(), AtendimentoId = 1, ServicoId = 2, Quantidade = 1, TipoCobranca = TipoCobranca.Empreitada });
         await db.SaveChangesAsync();
         var service = BuildItemServico(db);
 
@@ -178,7 +178,7 @@ public sealed class RotulosItensTests
     {
         var atendimentoService = new AtendimentoService(new AtendimentoRepository(db), new ClienteRepository(db), new ItemProdutoRepository(db),
             new ItemServicoRepository(db), new ProdutoRepository(db), new ConfiguracaoRepository(db), new UsuarioRepository(db));
-        return new OrcamentoService(db, new OrcamentoRepository(db), new ClienteRepository(db), atendimentoService,
+        return new OrcamentoService(new OrcamentoRepository(db), new ClienteRepository(db), atendimentoService,
             BuildItemProduto(db), BuildItemServico(db));
     }
 }

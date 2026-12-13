@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   useOrcamento,
   useOrcamentoResumo,
@@ -30,7 +31,7 @@ import { ApiError } from '../../lib/api'
 import { dataCurta } from '../../lib/format'
 import { useDebounced } from '../../lib/paginacao'
 import { baixarArquivo, enviarPdfPorWhatsApp, mensagemPdfOrcamento } from '../../lib/whatsapp'
-import type { Orcamento, OrcamentoInput, StatusOrcamento } from '../../types/api'
+import type { Cliente, Orcamento, OrcamentoInput, StatusOrcamento } from '../../types/api'
 import './orcamentos.css'
 
 const ORDEM: StatusOrcamento[] = ['Rascunho', 'Enviado', 'Aprovado', 'Recusado']
@@ -49,7 +50,17 @@ export function OrcamentosPage() {
   const configuracao = useConfiguracao()
   const [gerandoPdf, setGerandoPdf] = useState(false)
 
-  const [createOpen, setCreateOpen] = useState(false)
+  // "Novo orçamento" do Início ou da ficha do cliente (UX-09) chega com o pedido no
+  // estado da rota: a tela já abre com o formulário, e com o cliente se veio um.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const pedido = location.state as { novo?: boolean; cliente?: Cliente } | null
+  const [createOpen, setCreateOpen] = useState(() => pedido?.novo === true)
+  const [clienteInicial, setClienteInicial] = useState<Cliente | null>(() => (pedido?.novo ? (pedido.cliente ?? null) : null))
+  useEffect(() => {
+    // Limpa o pedido do histórico: voltar ou recarregar não reabre o formulário.
+    if (pedido?.novo) navigate(location.pathname, { replace: true, state: null })
+  }, [pedido, navigate, location.pathname])
   const [editOpen, setEditOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [selId, setSelId] = useState<number | null>(null)
@@ -67,6 +78,7 @@ export function OrcamentosPage() {
 
   function openCreate() {
     setServerError(null)
+    setClienteInicial(null)
     setCreateOpen(true)
   }
 
@@ -268,6 +280,7 @@ export function OrcamentosPage() {
       <Drawer open={createOpen} onClose={() => setCreateOpen(false)} title="Novo orçamento">
         {createOpen && (
           <OrcamentoForm
+            clienteInicial={clienteInicial}
             onSubmit={handleCreate}
             submitting={create.isPending}
             serverError={serverError}

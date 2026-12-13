@@ -6,7 +6,7 @@ import { Screen } from '@/ui/Screen'
 import { colors, radius, space, font } from '@/ui/theme'
 import { useSairComAviso } from '@/auth/useSairComAviso'
 import { db } from '@/db/instance'
-import { resumoSincronizacao } from '@/sync/sync'
+import { resumoSincronizacao, mensagemDaFalha } from '@/sync/sync'
 import { sincronizarUmaVez, useAoSincronizar } from '@/sync/automatica'
 import { api } from '@/lib/api'
 import type { AppVersao } from '@/types/api'
@@ -74,8 +74,8 @@ export default function Mais() {
       // Envia o pendente (se houver) e sempre baixa o que mudou no web.
       setFlash(resumoSincronizacao(await sincronizarUmaVez()))
       await reload()
-    } catch {
-      setFlash('Falha ao sincronizar. Tente novamente com internet.')
+    } catch (e) {
+      setFlash(mensagemDaFalha(e))
     } finally {
       setSyncing(false)
     }

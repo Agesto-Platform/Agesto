@@ -100,6 +100,21 @@ public sealed class ServicoServiceTests
         Assert.Null(editado.DuracaoMinutos);
     }
 
+    // E2E-12: editar exige o mesmo que criar.
+    [Theory]
+    [InlineData(TipoCobranca.Empreitada)]
+    [InlineData(TipoCobranca.PorHora)]
+    public async Task UpdateAsync_SemOValorDoTipo_RecusaComoNaCriacao(TipoCobranca tipo)
+    {
+        var existente = new Servico { Id = 5, Uuid = Guid.NewGuid(), Descricao = "S3", TipoCobranca = TipoCobranca.PorHora, ValorHora = 50m, EmpresaId = 1 };
+        _repositoryMock.Setup(r => r.GetByIdAsync(1, 5, true, It.IsAny<CancellationToken>())).ReturnsAsync(existente);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.UpdateAsync(1, 5,
+            new ServicoUpdateRequest { Descricao = "S3", TipoCobranca = tipo }, CancellationToken.None));
+        Assert.Equal(TipoCobranca.PorHora, existente.TipoCobranca);
+        _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task UpdateAsync_WhenNotFound_ThrowsNotFoundException()
     {

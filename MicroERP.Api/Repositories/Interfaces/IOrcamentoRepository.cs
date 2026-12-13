@@ -11,6 +11,11 @@ public interface IOrcamentoRepository
     Task<RotulosItensOrcamento> GetRotulosDosItensAsync(long empresaId, IEnumerable<ItemOrcamento> itens, CancellationToken cancellationToken);
     Task<Orcamento?> GetByIdAsync(long empresaId, long id, bool track, CancellationToken cancellationToken);
     Task<bool> ReservarParaConversaoAsync(long empresaId, long id, CancellationToken cancellationToken);
+    /// <summary>O produto é do catálogo ativo da empresa (o item não tem FK).</summary>
+    Task<bool> ProdutoDaEmpresaAsync(long empresaId, long produtoId, CancellationToken cancellationToken);
+    /// <summary>Tipo de cobrança do serviço ativo da empresa; null se não for dela.</summary>
+    Task<TipoCobranca?> TipoCobrancaDoServicoAsync(long empresaId, long servicoId, CancellationToken cancellationToken);
+    Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
     Task AddAsync(Orcamento orcamento, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

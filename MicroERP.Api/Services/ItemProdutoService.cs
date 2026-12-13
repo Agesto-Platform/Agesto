@@ -52,6 +52,8 @@ public sealed class ItemProdutoService : IItemProdutoService
 
     public async Task<ItemProdutoResponse> CreateAsync(long empresaId, ItemProdutoCreateRequest request, CancellationToken cancellationToken)
     {
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, request.AtendimentoId, cancellationToken);
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, request.AtendimentoId, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
@@ -112,6 +114,7 @@ public sealed class ItemProdutoService : IItemProdutoService
         await _itemProdutoRepository.SaveChangesAsync(cancellationToken);
 
         await RecalculateTotalAsync(atendimento, cancellationToken);
+        await trava.ConfirmarAsync(cancellationToken);
 
         return MapResponse(item, produtoNome);
     }
@@ -120,6 +123,11 @@ public sealed class ItemProdutoService : IItemProdutoService
     {
         var item = await _itemProdutoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (item is null) throw new NotFoundException("Item de produto não encontrado.");
+
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, item.AtendimentoId, cancellationToken);
+        // Relê o item depois da trava: um cancelamento no meio pode ter devolvido o estoque dele.
+        await _itemProdutoRepository.RecarregarAsync(item, cancellationToken);
 
         // Ajusta o estoque so de quem baixou ao ser lancado (E2E-03): a chave de
         // estoque do momento nao decide, para nao criar nem sumir unidades.
@@ -156,6 +164,8 @@ public sealed class ItemProdutoService : IItemProdutoService
             await RecalculateTotalAsync(atendimento, cancellationToken);
         }
 
+        await trava.ConfirmarAsync(cancellationToken);
+
         return MapResponse(item);
     }
 
@@ -163,6 +173,11 @@ public sealed class ItemProdutoService : IItemProdutoService
     {
         var item = await _itemProdutoRepository.GetByIdAsync(empresaId, id, true, cancellationToken);
         if (item is null) throw new NotFoundException("Item de produto não encontrado.");
+
+        // CARGA-01: segura o atendimento até o fim, para a sincronização não gravar no meio.
+        await using var trava = await _atendimentoRepository.TravarParaAlteracaoAsync(empresaId, item.AtendimentoId, cancellationToken);
+        // Relê o item depois da trava: um cancelamento no meio pode ter devolvido o estoque dele.
+        await _itemProdutoRepository.RecarregarAsync(item, cancellationToken);
 
         // Devolve so o que este item baixou (E2E-03): avulso, lancado com a chave
         // desligada ou em atendimento cancelado nao movimentou estoque.
@@ -187,6 +202,8 @@ public sealed class ItemProdutoService : IItemProdutoService
         {
             await RecalculateTotalAsync(atendimento, cancellationToken);
         }
+
+        await trava.ConfirmarAsync(cancellationToken);
     }
 
     private async Task RecalculateTotalAsync(Atendimento atendimento, CancellationToken cancellationToken)

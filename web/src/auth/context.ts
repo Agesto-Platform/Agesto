@@ -9,7 +9,8 @@ export interface AuthContextValue {
   deveTrocarSenha: boolean
   /** Termos ainda não aceitos nesta versão (B6); null quando não há o que aceitar. */
   termos: Termos | null
-  login: (email: string, senha: string) => Promise<void>
+  /** `manter` = "Manter conectado": sem ele a sessão some ao fechar a aba. */
+  login: (email: string, senha: string, manter?: boolean) => Promise<void>
   trocarSenha: (senhaAtual: string, novaSenha: string) => Promise<void>
   aceitarTermos: () => Promise<void>
   logout: () => void

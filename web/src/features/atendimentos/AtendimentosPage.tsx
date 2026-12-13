@@ -17,6 +17,7 @@ import {
   ConfirmDialog,
   DataTable,
   Drawer,
+  Empty,
   IconButton,
   PageHead,
   SearchBox,
@@ -238,13 +239,14 @@ export function AtendimentosPage() {
             Filtros
           </Button>
           <span className="hint" style={{ marginLeft: 'auto' }}>
-            {list.isLoading ? '' : `${list.total} ${list.total === 1 ? 'atendimento' : 'atendimentos'}`}
+            {list.isLoading || (list.isError && linhas.length === 0) ? '' : `${list.total} ${list.total === 1 ? 'atendimento' : 'atendimentos'}`}
             {aba === 'areceber' && contagem.data?.valorAReceber != null && ` · ${brl(contagem.data.valorAReceber)} a receber`}
           </span>
         </div>
+        {/* com a API fora, sem linhas carregadas, a tabela não mostra o "Nenhum atendimento" (vem o erro abaixo) */}
         <DataTable
           columns={columns}
-          rows={linhas}
+          rows={list.isError && linhas.length === 0 ? undefined : linhas}
           loading={list.isLoading}
           getKey={(a) => a.id}
           onRowClick={(a) => setDetailId(a.id)}
@@ -263,6 +265,19 @@ export function AtendimentosPage() {
           onClick={() => list.fetchNextPage()}
           rotulo="atendimentos"
         />
+        {/* API fora (500, sem rede, Render dormindo): erro claro, não lista vazia */}
+        {list.isError && (
+          <div role="alert">
+            <Empty icon="alert" title="Não foi possível carregar os atendimentos">
+              {list.error instanceof ApiError ? list.error.message : 'Confira a conexão e tente de novo.'}
+              <span style={{ display: 'block', marginTop: 10 }}>
+                <Button size="sm" onClick={() => list.refetch()} disabled={list.isFetching}>
+                  {list.isFetching ? 'Tentando…' : 'Tentar de novo'}
+                </Button>
+              </span>
+            </Empty>
+          </div>
+        )}
       </section>
 
       <Drawer open={createOpen} onClose={() => setCreateOpen(false)} title="Novo atendimento">

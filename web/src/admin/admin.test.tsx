@@ -42,6 +42,7 @@ function emRotas(inicial: string) {
 describe('área de superadmin', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     get.mockReset()
   })
 

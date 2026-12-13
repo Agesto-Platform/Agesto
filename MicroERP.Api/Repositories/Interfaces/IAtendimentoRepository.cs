@@ -1,3 +1,4 @@
+using MicroERP.Api.Data;
 using MicroERP.Api.Enums;
 using MicroERP.Api.Models;
 
@@ -16,6 +17,11 @@ public interface IAtendimentoRepository
     // Histórico do app: pela data agendada ou, sem ela, pela de registro; mais recentes primeiro.
     Task<List<Atendimento>> GetHistoricoAsync(long empresaId, DateTime de, DateTime ate, long? usuarioId, int limite, CancellationToken cancellationToken);
     Task<Atendimento?> GetByIdAsync(long empresaId, long id, bool track, CancellationToken cancellationToken);
+    /// <summary>
+    /// Abre uma transação e segura a linha do atendimento até confirmar ou descartar (CARGA-01).
+    /// Chame antes de ler o atendimento que vai ser alterado.
+    /// </summary>
+    Task<TravaAtendimento> TravarParaAlteracaoAsync(long empresaId, long id, CancellationToken cancellationToken);
     Task AddAsync(Atendimento atendimento, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

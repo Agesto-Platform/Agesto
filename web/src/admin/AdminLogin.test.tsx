@@ -42,6 +42,7 @@ async function preencherSenha() {
 describe('AdminLogin (duas etapas, DEC-52)', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     post.mockReset()
   })
 

@@ -130,6 +130,7 @@ export function createMemoryDb(): LocalDb {
       produtos = []
       servicos = []
       agenda = []
+      historico = []
       pendingClientes = []
       pendingServicos = []
       atendimentos = []

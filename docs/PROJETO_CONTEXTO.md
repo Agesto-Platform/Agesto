@@ -462,7 +462,7 @@ O método `calcularTotal()` deve somar ambos os subtotais.
 1. Mobile gera UUID localmente antes de enviar ao servidor
 2. synced_at == NULL indica registro pendente de sincronização
 3. deleted_at (soft delete) é replicado na sincronização bidirecional
-4. Conflitos são resolvidos por updated_at (last write wins)
+4. No updated_at conflict resolution (DEC-06 was replaced by DEC-33): the app only creates new clients by UUID, and a visit's completion only leaves Pendente
 ```
 
 ### Regra 4 — Multi-tenant

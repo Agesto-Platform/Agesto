@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import type { Usuario, UsuarioConvite, UsuarioCreateInput, UsuarioUpdateInput } from '../../types/api'
+import { useMutacaoUnica } from '../../lib/mutacaoUnica'
 
 const LIST = ['usuario', 'list'] as const
 const PATH = '/api/usuario'
@@ -16,7 +17,7 @@ function useInvalidate() {
 
 export function useCreateUsuario() {
   const onSuccess = useInvalidate()
-  return useMutation({
+  return useMutacaoUnica({
     // O Dono novo recebe o convite por email (DEC-55); o Agente já sai com a senha (DEC-59).
     mutationFn: (body: UsuarioCreateInput) => api.post<UsuarioConvite>(PATH, body),
     onSuccess,

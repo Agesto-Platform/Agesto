@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import type { AssuntoTicket, Ticket } from '../../types/api'
+import { useMutacaoUnica } from '../../lib/mutacaoUnica'
 
 const PATH = '/api/suporte'
 const K = {
@@ -25,7 +26,7 @@ export function useTicket(id: number | null) {
 /** Chamado novo em formulário (multipart), com os anexos já comprimidos. */
 export function useCriarTicket() {
   const qc = useQueryClient()
-  return useMutation({
+  return useMutacaoUnica({
     mutationFn: ({ assunto, mensagem, anexos }: { assunto: AssuntoTicket; mensagem: string; anexos: File[] }) => {
       const form = new FormData()
       form.append('assunto', assunto)

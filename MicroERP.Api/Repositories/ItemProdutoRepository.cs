@@ -71,6 +71,11 @@ public sealed class ItemProdutoRepository : IItemProdutoRepository
         await _dbContext.ItemProdutos.AddAsync(itemProduto, cancellationToken);
     }
 
+    public async Task RecarregarAsync(ItemProduto itemProduto, CancellationToken cancellationToken)
+    {
+        await _dbContext.Entry(itemProduto).ReloadAsync(cancellationToken);
+    }
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _dbContext.SaveChangesAsync(cancellationToken);

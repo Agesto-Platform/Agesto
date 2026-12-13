@@ -121,4 +121,16 @@ public sealed class OrcamentoRepository : IOrcamentoRepository
     {
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public Task<bool> ProdutoDaEmpresaAsync(long empresaId, long produtoId, CancellationToken cancellationToken) =>
+        _dbContext.Produtos.AnyAsync(p => p.Id == produtoId && p.EmpresaId == empresaId && p.DeletedAt == null, cancellationToken);
+
+    public Task<TipoCobranca?> TipoCobrancaDoServicoAsync(long empresaId, long servicoId, CancellationToken cancellationToken) =>
+        _dbContext.Servicos
+            .Where(s => s.Id == servicoId && s.EmpresaId == empresaId && s.DeletedAt == null)
+            .Select(s => (TipoCobranca?)s.TipoCobranca)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
+        _dbContext.Database.BeginTransactionAsync(cancellationToken);
 }

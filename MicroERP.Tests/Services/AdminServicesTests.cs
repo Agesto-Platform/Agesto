@@ -76,8 +76,8 @@ public sealed class AdminServicesTests
         Assert.Equal("plataforma", jwt.Claims.Single(c => c.Type == "escopo").Value);
         Assert.DoesNotContain(jwt.Claims, c => c.Type is "empresaId" or "perfil");
 
-        // DEC-53: sem Admin:ExpiresMinutes, o login de admin vale 24 horas.
-        Assert.InRange(ok.ExpiresAt - DateTime.UtcNow, TimeSpan.FromHours(23.9), TimeSpan.FromHours(24));
+        // DEC-53 e SEG-08: sem Admin:ExpiresMinutes, o login de admin vale 8 horas.
+        Assert.InRange(ok.ExpiresAt - DateTime.UtcNow, TimeSpan.FromHours(7.9), TimeSpan.FromHours(8));
     }
 
     [Fact]
@@ -280,6 +280,25 @@ public sealed class AdminServicesTests
         Assert.Equal(["bloquear-empresa", "desbloquear-empresa"],
             await db.AuditoriasAdmin.OrderBy(a => a.Id).Select(a => a.Acao).ToListAsync());
         await Assert.ThrowsAsync<NotFoundException>(() => service.BloquearAsync(adminId, 999, "x", null, CancellationToken.None));
+    }
+
+    // SEG-04: o bloqueio manual derruba os tokens; desbloquear não devolve o acesso antigo.
+    [Fact]
+    public async Task Bloquear_DerrubaAsSessoesDeTodosDaEmpresa()
+    {
+        await using var db = CreateContext();
+        var adminId = await SeedAdmin(db);
+        db.Empresas.AddRange(new Empresa { Id = 7, Nome = "Alvo" }, new Empresa { Id = 8, Nome = "Outra" });
+        db.Usuarios.AddRange(
+            new Usuario { Id = 71, EmpresaId = 7, Nome = "Dono", Email = "d@a.com", Senha = "x", VersaoSessao = 2 },
+            new Usuario { Id = 72, EmpresaId = 7, Nome = "Agente", Email = "g@a.com", Senha = "x", Perfil = PerfilUsuario.Agente },
+            new Usuario { Id = 81, EmpresaId = 8, Nome = "Dono B", Email = "d@b.com", Senha = "x" });
+        await db.SaveChangesAsync();
+
+        await Empresas(db).BloquearAsync(adminId, 7, "Conta comprometida", null, CancellationToken.None);
+
+        var versoes = await db.Usuarios.OrderBy(u => u.Id).Select(u => u.VersaoSessao).ToListAsync();
+        Assert.Equal([3, 1, 0], versoes);
     }
 
     [Fact]
