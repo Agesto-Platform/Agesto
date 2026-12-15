@@ -1,0 +1,36 @@
+# Caddy (HTTPS automático) na frente da API na VM da Oracle em São Paulo (DEC-64).
+# A API em si é subida pelo deploy.sh, em duas cópias (azul e verde) que se revezam
+# a cada deploy para trocar de versão sem derrubar quem está usando.
+name: agesto
+
+services:
+  caddy:
+    image: caddy:2
+    container_name: agesto-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_DOMINIO: ${API_DOMINIO:?defina API_DOMINIO no .env}
+    volumes:
+      # A pasta inteira, não só o arquivo: o deploy troca o Caddyfile e o Caddy enxerga.
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - agesto
+
+networks:
+  agesto:
+    name: agesto
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:

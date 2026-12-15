@@ -1214,3 +1214,20 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 **Why:** the owner can act on what the Agente found without leaving the chat, while the AI still never writes on its own (DEC-21). A card in the panel needs no new table or endpoint; a stored "pending action" on the API was the alternative, with a history of what the AI proposed, at the cost of a migration and more code.
 
 **Impact:** `AcaoAgenteResponse` gains the proposal fields (`AtendimentoId`, current and new date, status and person). `listar_atendimentos` now also returns the time and the person's id. The prompt now says the AI never writes and must say a change is proposed, never done. Still open: phase 3 (proactive summaries and alerts).
+
+## DEC-64 — API on an Oracle Cloud Always Free VM and database on Supabase, both in São Paulo
+
+**Status:** 🟡 Decided by Davi on 15/12/2026 (KAN-121). The repository side is ready (`deploy/oracle/`, workflow `API na Oracle`); the Oracle account, the VM, the DuckDNS name, the new Supabase project and the switch are still to do. Until the switch, DEC-32 (Render + Supabase in N. Virginia) stays in production.
+
+**Decision:** replaces DEC-32 once the switch is done:
+- **API:** an Oracle Cloud **Always Free** VM in **São Paulo** (home region `sa-saopaulo-1`). First choice `VM.Standard.A1.Flex` (ARM); if São Paulo has no capacity, `VM.Standard.E2.1.Micro` (x64). The Dockerfile now builds for both (`linux-arm64` and `linux-x64`, ReadyToRun).
+- **Account:** free only, **no Pay As You Go** and no card for billing. Oracle may reclaim an idle VM after 7 days; the setup is scripted so the VM can be rebuilt, and no data lives on it.
+- **Address:** a free **DuckDNS** subdomain (e.g. `agesto.duckdns.org`), kept on the VM's IP by a cron job. The address is built into the APK, so moving to an own domain later (KAN-16) needs a new APK.
+- **Database:** a new Supabase Free project in **São Paulo** (`sa-east-1`), **starting from zero** (migrations only; nothing copied from N. Virginia).
+- **Deploy:** the workflow `API na Oracle` builds the image for x64 and ARM, pushes it to GitHub Container Registry and, on `main`, runs `deploy/oracle/deploy.sh` on the VM over SSH. Two copies of the API (blue and green) take turns behind Caddy: the new one only gets traffic after `/health` returns 200, after the warm-up (KAN-116). Caddy handles HTTPS.
+
+**Why:** users are in Brazil and Render has no Brazilian region. The only permanent free option in Brazil is Oracle's Always Free (research of 15/12/2026): Cloud Run in São Paulo is a tier-2 region where the free tier most likely does not apply, Azure F1 has 60 CPU minutes a day, AWS gives credits for 6 months, and Koyeb, Fly.io and Railway have no free plan in Brazil. API and database move together: with only one of them in Brazil, every query would cross USA–Brazil (DEC-32).
+
+**Trade-offs accepted:** the VM needs care (OS updates, Docker, firewall), which was the reason DEC-32 left Oracle; without Pay As You Go the reclamation risk of DEC-30 is back; DuckDNS is a third-party service; Render's managed zero-downtime deploy is replaced by `deploy.sh`.
+
+**Impact:** at the switch, the web (`VITE_API_BASE_URL` and `connect-src` in `web/public/_headers`), the app (`EXPO_PUBLIC_API_BASE_URL` and a new APK) and the keepalive (`HEALTH_URL`) move to the new address; Render is suspended and the N. Virginia project stays paused for a while to allow going back. Steps in `deploy/oracle/README.md`.

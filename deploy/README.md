@@ -2,6 +2,8 @@
 
 Passo a passo para subir o Agesto nos tiers gratuitos (DEC-32).
 
+> Em andamento: a API e o banco vão para São Paulo, numa VM Always Free da Oracle e num Supabase de São Paulo (DEC-64, [`deploy/oracle/README.md`](oracle/README.md)). Até a virada, este guia segue valendo para a produção.
+
 ```
 Navegador / App ──HTTPS──> Render (API .NET, Virginia) ──> Supabase (Postgres, N. Virginia)
 Navegador ──HTTPS──> Cloudflare Pages (web)

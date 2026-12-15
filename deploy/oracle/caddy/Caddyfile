@@ -1,0 +1,18 @@
+# HTTPS automático (Let's Encrypt) para o endereço da API (DEC-64).
+#
+# As duas cópias da API (azul e verde, ver deploy.sh) ficam atrás do mesmo endereço.
+# O Caddy manda o tráfego para a primeira que responder 200 no /health; durante o
+# aquecimento (KAN-116) a cópia nova responde 503 e não recebe ninguém.
+#
+# Sem "encode": a API já comprime as respostas e deixa de fora, de propósito, as rotas
+# de login (/api/auth e /api/admin/auth). Comprimir de novo aqui desfaria isso.
+{$API_DOMINIO} {
+	reverse_proxy agesto-api-azul:8080 agesto-api-verde:8080 {
+		lb_policy first
+		lb_try_duration 10s
+		fail_duration 30s
+		health_uri /health
+		health_interval 5s
+		health_timeout 3s
+	}
+}

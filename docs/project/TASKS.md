@@ -264,6 +264,7 @@
 | — | ~~Aplicar migrations pendentes no novo PostgreSQL~~ ✅ 08/10/2026 (DEC-31) | Alta | — |
 | — | Backup automático do banco (Supabase Free não faz) — DEC-34; `pg_dump` diário até 31/10 (DEC-49, ver Lançamento do MVP) | Alta | Diego |
 | — | ~~Migrar para .NET 10 (o .NET 8 perde suporte em 10/11/2026)~~ ✅ DEC-40 | Alta | — |
+| KAN-121 | API e banco em São Paulo (DEC-64): VM Always Free da Oracle + Supabase de São Paulo. Repositório pronto (`deploy/oracle/`, workflow `API na Oracle`); faltam conta da Oracle, VM, DuckDNS, banco novo e a virada de web, app e keepalive | Alta | Davi |
 
 ---
 
