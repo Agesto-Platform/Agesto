@@ -1,0 +1,10 @@
+/* Assistente "Novo atendimento" da Visão geral: etapas no topo e botões que quebram linha. */
+@layer components {
+  .wizard-steps { padding: 14px 18px 0; }
+  .wizard-steps .sub { color: var(--ink-3); font-weight: 400; }
+  .wizard-lead { margin: 0; padding: 12px 18px 0; color: var(--ink-2); font-size: 13px; }
+  .wizard .form .wizard-lead { padding: 0; }
+  .wizard-done { margin: 0; font-size: 15px; font-weight: 600; }
+  .wizard-actions { flex-wrap: wrap; }
+  .wizard-actions-gap { flex: 1; }
+}

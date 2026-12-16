@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   useAtendimento,
   useAtendimentoContagem,
@@ -67,7 +68,15 @@ export function AtendimentosPage() {
   const usuarios = useUsuarios()
 
   const [createOpen, setCreateOpen] = useState(false)
-  const [detailId, setDetailId] = useState<number | null>(null)
+  // O assistente "Novo atendimento" da Visão geral chega com o id para já abrir o detalhe.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const pedido = location.state as { abrir?: number } | null
+  const [detailId, setDetailId] = useState<number | null>(() => pedido?.abrir ?? null)
+  useEffect(() => {
+    // Limpa o pedido do histórico: voltar ou recarregar não reabre o detalhe.
+    if (pedido?.abrir != null) navigate(location.pathname, { replace: true, state: null })
+  }, [pedido, navigate, location.pathname])
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
