@@ -95,27 +95,32 @@ seedItemProd(a3.id, null, 'Cabo especial', 1, 30, 12)
 a1.pagoEm = d(-3, 9).slice(0, 10)
 a1.formaPagamento = 'Pix'
 
+/** Cria e guarda um atendimento; a conversão de orçamento usa o mesmo, como a API. */
+export function criarAtendimento(b: AtendimentoInput, valorTotal = 0): Atendimento {
+  const now = new Date().toISOString()
+  const at: Atendimento = {
+    id: nextId++,
+    uuid: crypto.randomUUID(),
+    dataRegistro: now,
+    dataAgendada: b.dataAgendada ?? null,
+    status: b.status,
+    valorTotal,
+    custoTotal: 0,
+    margem: valorTotal,
+    clienteId: b.clienteId,
+    usuarioId: b.responsavelId ?? 1,
+    createdAt: now,
+    updatedAt: now,
+  }
+  atendimentos.push(at)
+  return at
+}
+
 export const atendimentoHandlers = [
 
   http.post('*/api/atendimento', async ({ request }) => {
     const b = (await request.json()) as AtendimentoInput
-    const now = new Date().toISOString()
-    const at: Atendimento = {
-      id: nextId++,
-      uuid: crypto.randomUUID(),
-      dataRegistro: b.dataAgendada ? now : now,
-      dataAgendada: b.dataAgendada ?? null,
-      status: b.status,
-      valorTotal: 0,
-      custoTotal: 0,
-      margem: 0,
-      clienteId: b.clienteId,
-      usuarioId: b.responsavelId ?? 1,
-      createdAt: now,
-      updatedAt: now,
-    }
-    atendimentos.push(at)
-    return HttpResponse.json(ok(at, 'Atendimento criado.'))
+    return HttpResponse.json(ok(criarAtendimento(b), 'Atendimento criado.'))
   }),
 
   http.put('*/api/atendimento/:id', async ({ request, params }) => {

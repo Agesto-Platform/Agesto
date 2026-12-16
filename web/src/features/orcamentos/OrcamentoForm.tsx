@@ -42,6 +42,7 @@ export function OrcamentoForm({
   serverError,
   onCancel,
   clienteInicial = null,
+  assistente,
 }: {
   onSubmit: (input: OrcamentoInput) => void
   submitting: boolean
@@ -49,6 +50,12 @@ export function OrcamentoForm({
   onCancel: () => void
   /** "Novo orçamento" a partir de um cliente (UX-09): já vem escolhido. */
   clienteInicial?: Cliente | null
+  /**
+   * Assistente "Novo atendimento" da Visão geral: o cliente vem da etapa anterior,
+   * sem escolher status, e os botões viram "pular", "salvar para depois" e
+   * "continuar" (este envia com status Enviado).
+   */
+  assistente?: { onSalvarDepois: (input: OrcamentoInput) => void; onPular: () => void }
 }) {
   // PAG-01 fase 2: cliente, produto e serviço vêm da busca no servidor, inteiros.
   const [cliente, setCliente] = useState<Cliente | null>(clienteInicial)
@@ -173,15 +180,25 @@ export function OrcamentoForm({
 
   function handleSubmit(ev: FormEvent) {
     ev.preventDefault()
+    const input = montar(assistente ? 'Enviado' : status)
+    if (input) onSubmit(input)
+  }
+
+  function salvarDepois() {
+    const input = montar('Rascunho')
+    if (input) assistente?.onSalvarDepois(input)
+  }
+
+  function montar(statusFinal: StatusOrcamento): OrcamentoInput | null {
     const e: { cliente?: string; itens?: string } = {}
     if (!cliente) e.cliente = 'Selecione um cliente.'
     if (itens.length === 0) e.itens = 'Adicione ao menos um item.'
     setErrors(e)
-    if (!cliente || Object.keys(e).length > 0) return
+    if (!cliente || Object.keys(e).length > 0) return null
 
-    onSubmit({
+    return {
       clienteId: cliente.id,
-      status,
+      status: statusFinal,
       itens: itens.map((i) => ({
         produtoId: i.produtoId,
         servicoId: i.servicoId,
@@ -190,7 +207,7 @@ export function OrcamentoForm({
         precoUnitario: i.precoUnitario,
         custo: i.custo,
       })),
-    })
+    }
   }
 
   return (
@@ -202,17 +219,21 @@ export function OrcamentoForm({
           </p>
         )}
 
-        <ClienteField required value={cliente} onChange={setCliente} error={errors.cliente} />
+        {!assistente && (
+          <>
+            <ClienteField required value={cliente} onChange={setCliente} error={errors.cliente} />
 
-        <SelectField
-          label="Status inicial"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: 'Rascunho', label: 'Rascunho' },
-            { value: 'Enviado', label: 'Enviado' },
-          ]}
-        />
+            <SelectField
+              label="Status inicial"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'Rascunho', label: 'Rascunho' },
+                { value: 'Enviado', label: 'Enviado' },
+              ]}
+            />
+          </>
+        )}
 
         {/* Itens adicionados */}
         <span className="section-label">Itens</span>
@@ -354,14 +375,32 @@ export function OrcamentoForm({
         </dl>
       </div>
 
-      <div className="form-actions">
-        <Button variant="ghost" onClick={onCancel} disabled={submitting}>
-          Cancelar
-        </Button>
-        <Button variant="primary" type="submit" disabled={submitting}>
-          {submitting ? 'Salvando…' : 'Criar orçamento'}
-        </Button>
-      </div>
+      {assistente ? (
+        <div className="form-actions wizard-actions">
+          <Button variant="ghost" icon="left" onClick={onCancel} disabled={submitting}>
+            Voltar
+          </Button>
+          <Button variant="ghost" onClick={assistente.onPular} disabled={submitting}>
+            Pular orçamento
+          </Button>
+          <span className="wizard-actions-gap" />
+          <Button onClick={salvarDepois} disabled={submitting}>
+            Salvar e terminar depois
+          </Button>
+          <Button variant="primary" type="submit" disabled={submitting}>
+            {submitting ? 'Salvando…' : 'Cliente aprovou, continuar'}
+          </Button>
+        </div>
+      ) : (
+        <div className="form-actions">
+          <Button variant="ghost" onClick={onCancel} disabled={submitting}>
+            Cancelar
+          </Button>
+          <Button variant="primary" type="submit" disabled={submitting}>
+            {submitting ? 'Salvando…' : 'Criar orçamento'}
+          </Button>
+        </div>
+      )}
     </form>
   )
 }

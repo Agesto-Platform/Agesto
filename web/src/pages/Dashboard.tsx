@@ -11,6 +11,7 @@ import {
   CardBody,
   CardHead,
   DataTable,
+  Drawer,
   Kpi,
   PageHead,
   RankBar,
@@ -24,6 +25,7 @@ import { BarsChart } from '../components/BarsChart'
 import { useAgenda, useDashboard } from '../lib/queries'
 import { useUltimosAtendimentos } from '../features/atendimentos/queries'
 import { StatusAtendimentoPill } from '../features/atendimentos/status'
+import { NovoAtendimentoAssistente } from '../features/atendimentos/NovoAtendimentoAssistente'
 import { ApiError } from '../lib/api'
 import { dataCurta, hojeExtenso, hora, iniciais, mesNome, paraData, MES_LONGO, SEMANA_CURTA } from '../lib/format'
 import type { Atendimento } from '../types/api'
@@ -55,6 +57,7 @@ export function Dashboard() {
   const atend = useUltimosAtendimentos(6)
   const agenda = useAgenda('mes')
   const [verTabela, setVerTabela] = useState(false)
+  const [assistenteAberto, setAssistenteAberto] = useState(false)
   const [agora] = useState(() => Date.now())
 
   // avisa a abertura pós-login que os cards já estão na tela
@@ -81,9 +84,13 @@ export function Dashboard() {
       actions={
         <>
           <PeriodSwitch value={period} onChange={setPeriod} />
-          <ButtonLink to="/orcamentos" state={{ novo: true }} variant="primary" icon="plus" viewTransition>
-            Novo orçamento
-          </ButtonLink>
+          <Button variant="primary" icon="plus" onClick={() => setAssistenteAberto(true)}>
+            Novo atendimento
+          </Button>
+          {/* Cliente → orçamento → atendimento em etapas; as telas separadas seguem iguais. */}
+          <Drawer open={assistenteAberto} onClose={() => setAssistenteAberto(false)} title="Novo atendimento">
+            {assistenteAberto && <NovoAtendimentoAssistente onClose={() => setAssistenteAberto(false)} />}
+          </Drawer>
         </>
       }
     />
