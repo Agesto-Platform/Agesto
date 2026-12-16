@@ -659,7 +659,7 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 
 **Impacto no código:** nenhum na lógica. `deploy/oracle/` foi removido (fica no histórico do Git); o passo a passo está em `deploy/README.md`.
 
-**Revisão:** ao surgir receita, reavaliar Render Starter (sem dormir) e Supabase Pro (sem pausa, com backup).
+**Revisão:** ao surgir receita, reavaliar Render Starter (sem dormir) e Supabase Pro (sem pausa, com backup). Update 15/12/2026: moving the API and the database to Brazil was evaluated and dropped for now (DEC-64).
 
 ---
 
@@ -1214,3 +1214,18 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 **Why:** the owner can act on what the Agente found without leaving the chat, while the AI still never writes on its own (DEC-21). A card in the panel needs no new table or endpoint; a stored "pending action" on the API was the alternative, with a history of what the AI proposed, at the cost of a migration and more code.
 
 **Impact:** `AcaoAgenteResponse` gains the proposal fields (`AtendimentoId`, current and new date, status and person). `listar_atendimentos` now also returns the time and the person's id. The prompt now says the AI never writes and must say a change is proposed, never done. Still open: phase 3 (proactive summaries and alerts).
+
+## DEC-64 — The API stays on Render (Virginia); moving it to Brazil was evaluated and dropped for now
+
+**Status:** ✅ Decided by Davi on 15/12/2026 (KAN-17). Nothing changes in production: DEC-32 stays (API on Render in Virginia, database on Supabase in N. Virginia).
+
+**Decision:** the API and the database stay in the USA. Moving both to São Paulo was studied on 15/12/2026 to cut the delay of each call (about 120–150 ms to Virginia, against 10–30 ms in São Paulo), and every option had a cost Davi did not take now:
+- **Oracle Cloud Always Free (São Paulo):** the only free option in Brazil. The sign-up from Brazil now offers only the Corporate customer type and requires a CNPJ, which the Agesto does not have yet. The repository work (Caddy, blue/green `deploy.sh`, ARM image, guide) was done in PR #285, closed without merging; the branch can be restored from it.
+- **Fly.io (region `gru`):** about US$ 3.50–5 a month for one 512 MB machine, with no code change and the same little upkeep as Render. The exact São Paulo price was not confirmed.
+- **VPS (Magalu Cloud about R$ 35 a month; Hostinger about R$ 28–30 on a 24-month plan, about R$ 60 on renewal):** a VM to look after, as with Oracle.
+- **Google Cloud Run (São Paulo):** accepts a CPF and bills in reais. Scaling to zero would lose e-mails waiting in the in-memory queue (`EnvioDeEmailWorker`, DEC-54) and stop the hourly blocking for late payment (`AssinaturaWorker`, DEC-58) and the geocoding (`GeocodificacaoWorker`), so it needs code changes (Cloud Tasks, Cloud Scheduler); an always-on instance costs about US$ 40 a month or more (estimate). No hard spending cap, only budget alerts.
+- **Changing the API's language:** does not help. Free edge platforms either limit CPU per call below what the login needs (Cloudflare Workers Free, 10 ms), forbid commercial use (Vercel Hobby) or are meant for small functions (Supabase Edge Functions). A rewrite would cover 19 controllers, 104 routes, about 15 thousand lines and 664 tests.
+
+**Why:** none of the options was free and simple at the same time, and Render is already working with the warm-up (KAN-116) and the keepalive.
+
+**Revisit when:** the Agesto has a CNPJ (Oracle Always Free becomes possible again), or the delay from Brazil becomes a real complaint (Fly.io in São Paulo is the shortest path). In both cases the API and the database move together to São Paulo (DEC-32).
