@@ -1229,3 +1229,20 @@ Motivo: permite verificar o app ponta a ponta no Expo Web e rodar testes Jest se
 **Why:** none of the options was free and simple at the same time, and Render is already working with the warm-up (KAN-116) and the keepalive.
 
 **Revisit when:** the Agesto has a CNPJ (Oracle Always Free becomes possible again), or the delay from Brazil becomes a real complaint (Fly.io in São Paulo is the shortest path). In both cases the API and the database move together to São Paulo (DEC-32).
+
+## DEC-65 — Payments from the Dono's customers: the Agesto only makes paying easier; the money goes to the Dono's own account
+
+**Status:** 🟡 Decided by Davi on 15/12/2026; not implemented. Phase 1 in KAN-123, phase 2 in KAN-124.
+
+**Decision:** the Dono and the Agente can charge the customer through the Agesto, and the money goes straight to the Dono's own account. The Agesto never receives, holds or splits the money and takes no share of it; the marketplace model (sub-accounts and split, with a share for the Agesto) was dropped. Today the payment is only recorded by hand (`pagoEm` and the form of payment, PR #188); that stays as it is.
+- **Phase 1 (KAN-123): Pix with the Dono's key.** The Dono enters the Pix key, the recipient's name and the city in Parametrização. The Pix code with the job's amount (Banco Central's BR Code), as a QR Code and as "copia e cola", is built on the device: in the job's detail on the web and in the Agente's app, where it works without internet (needs a new `eas build`). The payment is still confirmed by hand ("Pago").
+- **Phase 2 (KAN-124): payment link with the Dono's Asaas account.** The Dono connects their own Asaas account (API key) in Parametrização. "Gerar link de pagamento" in the job creates the charge (Pix, boleto or card) in the Dono's account. The customer gets an Agesto link (`/pagar/{code}`) with a summary of the service and a button that opens Asaas's payment page; the Dono or the Agente sends it by WhatsApp (`wa.me`, DEC-56). Asaas's payment notice (webhook) marks the job as paid. Other providers (Mercado Pago, Stripe, Stone) come later, one at a time.
+
+**Why:** charging at the end of the job is when the service provider most needs the system, and the Agesto already records the payment. Keeping the money out of the Agesto avoids the CNPJ, the contract with a provider and the rules for holding other people's money that the marketplace model needs. Pix with the Dono's key costs nothing and works in the field without signal; Asaas is Brazilian, covers Pix, boleto and card and notifies payments.
+
+**Rules for phase 2:**
+- The Dono's Asaas key is stored encrypted, is never returned by the API and is never written to the log. The encryption secret is an environment variable, out of Git.
+- The webhook is accepted only with the company's own token, and it only marks as paid the charge the Agesto created for that company.
+- The public page is the first public route that reads job data: random code that cannot be guessed, expiry, rate limit and the minimum about the customer (first name, service and amount; no CPF, phone or address).
+
+**Still open:** Asaas asks for the payer's CPF or CNPJ to create a charge (the customer record has a CPF; decide whether it is sent or asked on the page); terms of use and privacy policy to update (the customer's data goes to Asaas in phase 2); whether phase 2 also reaches the Agente's app (it needs internet to create the charge).
