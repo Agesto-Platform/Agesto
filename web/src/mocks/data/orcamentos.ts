@@ -10,6 +10,7 @@ import { ok, fail } from '../lib/http'
 import { clienteStore } from './clientes'
 import { produtoStore } from './produtos'
 import { servicoStore } from './servicos'
+import { criarAtendimento } from './atendimentos'
 
 /** PAG-01: cliente e nomes dos itens vêm no orçamento, como na API. */
 function comNomes(o: Orcamento): Orcamento {
@@ -33,7 +34,6 @@ const sem = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toL
 
 let nextId = 1
 let nextItemId = 1
-let nextAtendId = 500
 
 function buildItens(itens: ItemOrcamentoInput[]): ItemOrcamento[] {
   return itens.map((it) => ({
@@ -128,7 +128,8 @@ export const orcamentoHandlers = [
     if (o.status !== 'Aprovado')
       return fail(422, 'Somente orçamentos aprovados podem ser convertidos.')
     if (o.atendimentoConvertidoId) return fail(422, 'Orçamento já convertido.')
-    o.atendimentoConvertidoId = nextAtendId++
+    // Como a API: o atendimento nasce Pendente, do mesmo cliente e com o total do orçamento.
+    o.atendimentoConvertidoId = criarAtendimento({ clienteId: o.clienteId, status: 'Pendente' }, o.valorTotal).id
     o.updatedAt = new Date().toISOString()
     return HttpResponse.json(ok({ id: o.atendimentoConvertidoId }, 'Convertido em atendimento.'))
   }),
