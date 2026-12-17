@@ -196,7 +196,7 @@
 |-----|-----------|------------|-------------|------------|
 | — | ~~Paginação no GetAllAsync~~ ✅ PR #98 (paginação opcional, DEC-42), retomado e mesclado em 28/10/2026 | Baixa | Davi Gomes | — |
 
-> Backend Core está essencialmente completo: em 11/11/2026, build verde e 346 testes xUnit aprovados no .NET 10 (DEC-40). `TryGetEmpresaId` e `TryGetUsuarioId` estão em `ApiControllerBase`; CPF, multi-tenant e sincronização possuem cobertura automatizada. A API roda contra o PostgreSQL do Supabase em produção (DEC-32); os testes automatizados ainda não rodam contra um PostgreSQL real (KAN-14/KAN-41).
+> Backend Core está essencialmente completo: em 11/11/2026, build verde e 346 testes xUnit aprovados no .NET 10 (DEC-40). `TryGetEmpresaId` e `TryGetUsuarioId` estão em `ApiControllerBase`; CPF, multi-tenant e sincronização possuem cobertura automatizada. A API roda contra o PostgreSQL do Supabase em produção (DEC-32); com a KAN-19 (PR #251), o CI também roda testes de migrations, RLS e busca sem acento contra um PostgreSQL 17 real, subido pelo Testcontainers.
 
 ---
 
@@ -258,7 +258,7 @@
 
 | KAN | Descrição | Prioridade | Responsável |
 |-----|-----------|------------|-------------|
-| KAN-19 | PostgreSQL de desenvolvimento + migrations — parcial: Postgres local via `docker-compose.yml` (DEC-41); falta rodar os testes automatizados contra ele | Alta | Diego |
+| KAN-19 | PostgreSQL de desenvolvimento + migrations — Postgres local via `docker-compose.yml` (DEC-41); em revisão no PR #251: testes de migrations, RLS e busca contra PostgreSQL 17 real no CI (Testcontainers; na máquina, com Docker e `AGESTO_TESTES_POSTGRES=1`) | Alta | Diego |
 | — | Agents de QA automatizados (no item in the current Jira) | Baixa | Diego |
 | — | ~~Instalar dotnet ef global na máquina~~ ✅ 21/10/2026 — `dotnet-ef` 10.0.13 | Média | — |
 | — | ~~Aplicar migrations pendentes no novo PostgreSQL~~ ✅ 08/10/2026 (DEC-31) | Alta | — |
