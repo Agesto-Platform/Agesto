@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { View, Text, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native'
+import { View, Text, Pressable, ScrollView, TextInput } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { Stepper } from '@/ui/Stepper'
 import { ValorEditavel, brl } from '@/ui/ValorEditavel'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { db } from '@/db/instance'
 import { buildAtendimento, estadoDoAtendimento, hasItems, type QtyMap } from '@/features/registrar/buildAtendimento'
 import { getConfig, DEFAULT_CONFIG } from '@/lib/appConfig'
@@ -64,6 +64,8 @@ function definirPreco(m: Record<number, number>, id: number, v: number | undefin
  * (`?concluir=<uuid do servidor>`) e corrige um ainda não enviado (`?editar=<uuid>`).
  */
 export default function Registrar() {
+  const styles = useEstilos()
+  const cores = useCores()
   const router = useRouter()
   const params = useLocalSearchParams<{ modo?: string; concluir?: string; editar?: string }>()
   const [clientes, setClientes] = useState<ClienteOpcao[]>([])
@@ -354,7 +356,7 @@ export default function Registrar() {
   const cabecalho = (
     <View style={styles.header}>
       <Pressable onPress={() => router.back()} accessibilityLabel="Fechar" style={styles.close}>
-        <Ionicons name="close" size={22} color={colors.ink2} />
+        <Ionicons name="close" size={22} color={cores.ink2} />
       </Pressable>
       <Text style={[styles.title, { flex: 1 }]}>
         {cancelado
@@ -367,7 +369,7 @@ export default function Registrar() {
       </Text>
       {original && !cancelado && (
         <Pressable onPress={excluir} accessibilityLabel={concluindo ? 'Descartar conclusão' : 'Excluir atendimento'} style={styles.close}>
-          <Ionicons name="trash-outline" size={20} color={colors.bad} />
+          <Ionicons name="trash-outline" size={20} color={cores.bad} />
         </Pressable>
       )}
     </View>
@@ -375,7 +377,7 @@ export default function Registrar() {
 
   const avisoRecusa = motivo && (
     <View style={styles.recusa}>
-      <Ionicons name="alert-circle" size={18} color={colors.bad} />
+      <Ionicons name="alert-circle" size={18} color={cores.bad} />
       <Text style={styles.recusaText}>Não entrou no último envio: {motivo}</Text>
     </View>
   )
@@ -396,7 +398,7 @@ export default function Registrar() {
             </View>
           )}
           <View style={styles.aviso}>
-            <Ionicons name="close-circle" size={18} color={colors.bad} />
+            <Ionicons name="close-circle" size={18} color={cores.bad} />
             <Text style={styles.avisoText}>
               Você cancelou este atendimento no app. Ele vai como cancelado na próxima sincronização.
             </Text>
@@ -463,7 +465,7 @@ export default function Registrar() {
         {concluindo && cliente && (
           <View style={[styles.row, styles.rowOn]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: colors.brandInk }]}>{cliente.nome}</Text>
+              <Text style={[styles.rowTitle, { color: cores.brandInk }]}>{cliente.nome}</Text>
               {cliente.sub ? <Text style={styles.rowSub}>{cliente.sub}</Text> : null}
             </View>
           </View>
@@ -499,7 +501,7 @@ export default function Registrar() {
                 style={[styles.row, on && styles.rowOn]}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowTitle, on && { color: colors.brandInk }]}>{c.nome}</Text>
+                  <Text style={[styles.rowTitle, on && { color: cores.brandInk }]}>{c.nome}</Text>
                   {c.sub || c.pendente ? (
                     <Text style={styles.rowSub}>{[c.pendente ? 'Novo · não sincronizado' : '', c.sub].filter(Boolean).join(' · ')}</Text>
                   ) : null}
@@ -507,7 +509,7 @@ export default function Registrar() {
                 <Ionicons
                   name={on ? 'radio-button-on' : 'radio-button-off'}
                   size={20}
-                  color={on ? colors.brand : colors.ink4}
+                  color={on ? cores.brand : cores.ink4}
                 />
               </Pressable>
             )
@@ -559,7 +561,7 @@ export default function Registrar() {
 
           {podeCriarServico && !novoAberto && (
             <Pressable onPress={() => setNovoAberto(true)} style={({ pressed }) => [styles.novoBtn, pressed && { opacity: 0.8 }]}>
-              <Ionicons name="add" size={18} color={colors.brandInk} />
+              <Ionicons name="add" size={18} color={cores.brandInk} />
               <Text style={styles.novoBtnText}>Novo serviço</Text>
             </Pressable>
           )}
@@ -571,7 +573,7 @@ export default function Registrar() {
                 value={novoDescricao}
                 onChangeText={setNovoDescricao}
                 placeholder="Descrição (ex.: Limpeza de dreno)"
-                placeholderTextColor={colors.ink4}
+                placeholderTextColor={cores.ink4}
                 maxLength={200}
                 style={[styles.input, novoErros.descricao && styles.inputErr]}
               />
@@ -589,7 +591,7 @@ export default function Registrar() {
                 value={novoValor}
                 onChangeText={setNovoValor}
                 placeholder={novoTipo === 'PorHora' ? 'Valor da hora (R$)' : 'Valor do serviço (R$)'}
-                placeholderTextColor={colors.ink4}
+                placeholderTextColor={cores.ink4}
                 keyboardType="decimal-pad"
                 style={[styles.input, novoErros.valor && styles.inputErr]}
               />
@@ -610,7 +612,7 @@ export default function Registrar() {
         {/* Materiais sugeridos dos serviços escolhidos */}
         {materiais.length > 0 && (
           <Pressable onPress={addSugeridos} style={({ pressed }) => [styles.sugerido, pressed && { opacity: 0.9 }]}>
-            <Ionicons name="add-circle-outline" size={18} color={colors.brandInk} />
+            <Ionicons name="add-circle-outline" size={18} color={cores.brandInk} />
             <Text style={styles.sugeridoText}>
               Materiais sugeridos ({materiais.length})
             </Text>
@@ -649,14 +651,14 @@ export default function Registrar() {
                 accessibilityLabel={`Remover ${it.descricao}`}
                 style={styles.close}
               >
-                <Ionicons name="trash-outline" size={18} color={colors.ink3} />
+                <Ionicons name="trash-outline" size={18} color={cores.ink3} />
               </Pressable>
             </View>
           ))}
 
           {!avulsoAberto && (
             <Pressable onPress={() => setAvulsoAberto(true)} style={({ pressed }) => [styles.novoBtn, pressed && { opacity: 0.8 }]}>
-              <Ionicons name="add" size={18} color={colors.brandInk} />
+              <Ionicons name="add" size={18} color={cores.brandInk} />
               <Text style={styles.novoBtnText}>Item avulso</Text>
             </Pressable>
           )}
@@ -668,7 +670,7 @@ export default function Registrar() {
                 value={avulsoDescricao}
                 onChangeText={setAvulsoDescricao}
                 placeholder="Descrição (ex.: Tubo de cobre 1/4)"
-                placeholderTextColor={colors.ink4}
+                placeholderTextColor={cores.ink4}
                 maxLength={200}
                 style={[styles.input, avulsoErros.descricao && styles.inputErr]}
               />
@@ -678,7 +680,7 @@ export default function Registrar() {
                   value={avulsoQtd}
                   onChangeText={setAvulsoQtd}
                   placeholder="Qtd."
-                  placeholderTextColor={colors.ink4}
+                  placeholderTextColor={cores.ink4}
                   keyboardType="number-pad"
                   maxLength={4}
                   accessibilityLabel="Quantidade"
@@ -688,7 +690,7 @@ export default function Registrar() {
                   value={avulsoValor}
                   onChangeText={setAvulsoValor}
                   placeholder="Valor unitário (R$)"
-                  placeholderTextColor={colors.ink4}
+                  placeholderTextColor={cores.ink4}
                   keyboardType="decimal-pad"
                   style={[styles.input, { flex: 1 }, avulsoErros.valor && styles.inputErr]}
                 />
@@ -735,7 +737,7 @@ export default function Registrar() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.cancelar, pressed && { opacity: 0.7 }]}
           >
-            <Ionicons name="close-circle-outline" size={18} color={colors.bad} />
+            <Ionicons name="close-circle-outline" size={18} color={cores.bad} />
             <Text style={styles.cancelarText}>Cliente desistiu? Cancelar atendimento</Text>
           </Pressable>
         )}
@@ -766,8 +768,8 @@ export default function Registrar() {
   )
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+const useEstilos = criarEstilos((cores) => ({
+  safe: { flex: 1, backgroundColor: cores.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -775,73 +777,73 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(4),
     paddingVertical: space(3.5),
     borderBottomWidth: 1,
-    borderBottomColor: colors.line2,
-    backgroundColor: colors.surface,
+    borderBottomColor: cores.line2,
+    backgroundColor: cores.surface,
   },
   close: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontFamily: font.semibold, color: colors.ink },
+  title: { fontSize: 17, fontFamily: font.semibold, color: cores.ink },
 
   body: { padding: space(4), gap: space(2.5), paddingBottom: space(6) },
-  label: { fontSize: 12, fontFamily: font.semibold, letterSpacing: 1, textTransform: 'uppercase', color: colors.ink3, marginTop: space(2) },
+  label: { fontSize: 12, fontFamily: font.semibold, letterSpacing: 1, textTransform: 'uppercase', color: cores.ink3, marginTop: space(2) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    backgroundColor: colors.surface,
+    backgroundColor: cores.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: cores.line,
     borderRadius: radius.sm,
     padding: space(3.5),
   },
-  rowOn: { borderColor: colors.brandLine, backgroundColor: colors.brandSoft },
-  rowTitle: { fontSize: 15, fontFamily: font.semibold, color: colors.ink },
-  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3, marginTop: 2 },
-  vazio: { fontFamily: font.regular, fontSize: 13, color: colors.ink3, paddingVertical: space(1) },
-  recusa: { flexDirection: 'row', alignItems: 'flex-start', gap: space(2), backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.bad, borderRadius: radius.sm, padding: space(3.5) },
-  recusaText: { fontFamily: font.regular, flex: 1, fontSize: 13.5, lineHeight: 19, color: colors.ink },
-  aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: space(2), backgroundColor: colors.surface2, borderRadius: radius.sm, padding: space(3.5), marginTop: space(2) },
-  avisoText: { fontFamily: font.regular, flex: 1, fontSize: 13.5, lineHeight: 19, color: colors.ink2 },
-  cancelar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), marginTop: space(4), paddingVertical: space(3), borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line },
-  cancelarText: { fontSize: 14, fontFamily: font.semibold, color: colors.bad },
-  secundario: { flex: 1, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, paddingVertical: space(3.75), alignItems: 'center' },
-  secundarioText: { color: colors.ink, fontSize: 15, fontFamily: font.semibold },
+  rowOn: { borderColor: cores.brandLine, backgroundColor: cores.brandSoft },
+  rowTitle: { fontSize: 15, fontFamily: font.semibold, color: cores.ink },
+  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3, marginTop: 2 },
+  vazio: { fontFamily: font.regular, fontSize: 13, color: cores.ink3, paddingVertical: space(1) },
+  recusa: { flexDirection: 'row', alignItems: 'flex-start', gap: space(2), backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.bad, borderRadius: radius.sm, padding: space(3.5) },
+  recusaText: { fontFamily: font.regular, flex: 1, fontSize: 13.5, lineHeight: 19, color: cores.ink },
+  aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: space(2), backgroundColor: cores.surface2, borderRadius: radius.sm, padding: space(3.5), marginTop: space(2) },
+  avisoText: { fontFamily: font.regular, flex: 1, fontSize: 13.5, lineHeight: 19, color: cores.ink2 },
+  cancelar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2), marginTop: space(4), paddingVertical: space(3), borderRadius: radius.sm, borderWidth: 1, borderColor: cores.line },
+  cancelarText: { fontSize: 14, fontFamily: font.semibold, color: cores.bad },
+  secundario: { flex: 1, borderRadius: radius.sm, borderWidth: 1, borderColor: cores.line, paddingVertical: space(3.75), alignItems: 'center' },
+  secundarioText: { color: cores.ink, fontSize: 15, fontFamily: font.semibold },
 
   novoBtn: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), alignSelf: 'flex-start', paddingVertical: space(2), paddingHorizontal: space(1) },
-  novoBtnText: { fontSize: 14, fontFamily: font.semibold, color: colors.brandInk },
-  novoCard: { gap: space(2.5), backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.brandLine, borderRadius: radius.sm, padding: space(3.5) },
-  novoTitulo: { fontSize: 15, fontFamily: font.semibold, color: colors.ink },
-  novoHint: { fontFamily: font.regular, fontSize: 12, color: colors.ink3 },
+  novoBtnText: { fontSize: 14, fontFamily: font.semibold, color: cores.brandInk },
+  novoCard: { gap: space(2.5), backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.brandLine, borderRadius: radius.sm, padding: space(3.5) },
+  novoTitulo: { fontSize: 15, fontFamily: font.semibold, color: cores.ink },
+  novoHint: { fontFamily: font.regular, fontSize: 12, color: cores.ink3 },
   novoAcoes: { flexDirection: 'row', justifyContent: 'flex-end', gap: space(2) },
   novoCancelar: { paddingVertical: space(2.5), paddingHorizontal: space(4), borderRadius: radius.sm },
-  novoCancelarText: { fontSize: 14, fontFamily: font.semibold, color: colors.ink3 },
-  novoAdicionar: { backgroundColor: colors.brand, paddingVertical: space(2.5), paddingHorizontal: space(4), borderRadius: radius.sm },
-  novoAdicionarText: { fontSize: 14, fontFamily: font.semibold, color: '#fff' },
-  input: { fontFamily: font.regular, fontSize: 15, color: colors.ink, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingVertical: space(2.5), paddingHorizontal: space(3) },
-  inputErr: { borderColor: colors.bad },
-  err: { fontFamily: font.regular, fontSize: 12, color: colors.bad, marginTop: -space(1) },
+  novoCancelarText: { fontSize: 14, fontFamily: font.semibold, color: cores.ink3 },
+  novoAdicionar: { backgroundColor: cores.brand, paddingVertical: space(2.5), paddingHorizontal: space(4), borderRadius: radius.sm },
+  novoAdicionarText: { fontSize: 14, fontFamily: font.semibold, color: cores.onBrand },
+  input: { fontFamily: font.regular, fontSize: 15, color: cores.ink, backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.line, borderRadius: radius.sm, paddingVertical: space(2.5), paddingHorizontal: space(3) },
+  inputErr: { borderColor: cores.bad },
+  err: { fontFamily: font.regular, fontSize: 12, color: cores.bad, marginTop: -space(1) },
   avulsoLinha: { flexDirection: 'row', gap: space(2) },
   avulsoQtd: { width: 80, textAlign: 'center' },
-  lancados: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingHorizontal: space(3.5), paddingVertical: space(2) },
+  lancados: { backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.line, borderRadius: radius.sm, paddingHorizontal: space(3.5), paddingVertical: space(2) },
   lancado: { flexDirection: 'row', justifyContent: 'space-between', gap: space(3), paddingVertical: space(1.5) },
-  lancadoNome: { fontFamily: font.regular, flex: 1, fontSize: 14, color: colors.ink2 },
-  lancadoValor: { fontSize: 14, fontFamily: font.semibold, color: colors.ink },
+  lancadoNome: { fontFamily: font.regular, flex: 1, fontSize: 14, color: cores.ink2 },
+  lancadoValor: { fontSize: 14, fontFamily: font.semibold, color: cores.ink },
 
-  sugerido: { flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: colors.brandSoft, borderRadius: radius.sm, paddingHorizontal: space(3.5), paddingVertical: space(3), alignSelf: 'flex-start' },
-  sugeridoText: { fontSize: 13.5, fontFamily: font.semibold, color: colors.brandInk },
-  chip: { paddingHorizontal: space(3.5), paddingVertical: space(2.25), borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.brandSoft, borderColor: colors.brandLine },
-  chipText: { fontSize: 13.5, fontFamily: font.semibold, color: colors.ink3 },
-  chipTextOn: { color: colors.brandInk },
+  sugerido: { flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: cores.brandSoft, borderRadius: radius.sm, paddingHorizontal: space(3.5), paddingVertical: space(3), alignSelf: 'flex-start' },
+  sugeridoText: { fontSize: 13.5, fontFamily: font.semibold, color: cores.brandInk },
+  chip: { paddingHorizontal: space(3.5), paddingVertical: space(2.25), borderRadius: radius.pill, backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.line },
+  chipOn: { backgroundColor: cores.brandSoft, borderColor: cores.brandLine },
+  chipText: { fontSize: 13.5, fontFamily: font.semibold, color: cores.ink3 },
+  chipTextOn: { color: cores.brandInk },
   horaRow: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
-  horaLabel: { fontSize: 13.5, color: colors.ink2, fontFamily: font.semibold },
-  horaInput: { flex: 0, minWidth: 80, textAlign: 'center', fontSize: 15, fontFamily: font.semibold, color: colors.ink, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingVertical: space(2), paddingHorizontal: space(3) },
-  horaInputErr: { borderColor: colors.bad },
+  horaLabel: { fontSize: 13.5, color: cores.ink2, fontFamily: font.semibold },
+  horaInput: { flex: 0, minWidth: 80, textAlign: 'center', fontSize: 15, fontFamily: font.semibold, color: cores.ink, backgroundColor: cores.surface, borderWidth: 1, borderColor: cores.line, borderRadius: radius.sm, paddingVertical: space(2), paddingHorizontal: space(3) },
+  horaInputErr: { borderColor: cores.bad },
 
-  seg: { flexDirection: 'row', backgroundColor: colors.line2, borderRadius: radius.sm, padding: 3, gap: 3 },
+  seg: { flexDirection: 'row', backgroundColor: cores.line2, borderRadius: radius.sm, padding: 3, gap: 3 },
   segBtn: { flex: 1, paddingVertical: space(2.5), borderRadius: radius.sm - 3, alignItems: 'center' },
-  segBtnOn: { backgroundColor: colors.surface },
-  segText: { fontSize: 13.5, fontFamily: font.semibold, color: colors.ink3 },
-  segTextOn: { color: colors.ink },
+  segBtnOn: { backgroundColor: cores.surface },
+  segText: { fontSize: 13.5, fontFamily: font.semibold, color: cores.ink3 },
+  segTextOn: { color: cores.ink },
 
   footer: {
     flexDirection: 'row',
@@ -849,12 +851,12 @@ const styles = StyleSheet.create({
     gap: space(3),
     padding: space(4),
     borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: colors.surface,
+    borderTopColor: cores.line,
+    backgroundColor: cores.surface,
   },
   estimate: { flexShrink: 0 },
-  estLabel: { fontFamily: font.regular, fontSize: 11, color: colors.ink3, textTransform: 'uppercase', letterSpacing: 0.5 },
-  estValue: { fontSize: 18, fontFamily: font.semibold, color: colors.ink },
-  save: { flex: 1, backgroundColor: colors.brand, borderRadius: radius.sm, paddingVertical: space(3.75), alignItems: 'center' },
-  saveText: { color: '#fff', fontSize: 15, fontFamily: font.semibold },
-})
+  estLabel: { fontFamily: font.regular, fontSize: 11, color: cores.ink3, textTransform: 'uppercase', letterSpacing: 0.5 },
+  estValue: { fontSize: 18, fontFamily: font.semibold, color: cores.ink },
+  save: { flex: 1, backgroundColor: cores.brand, borderRadius: radius.sm, paddingVertical: space(3.75), alignItems: 'center' },
+  saveText: { color: cores.onBrand, fontSize: 15, fontFamily: font.semibold },
+}))

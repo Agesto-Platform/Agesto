@@ -8,6 +8,7 @@ import { useFonts, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_7
 import { AuthProvider } from '@/auth/AuthProvider'
 import { useAuth } from '@/auth/useAuth'
 import { notificacoes, PREFIXO_AVISO } from '@/lib/avisosDoDia'
+import { useCores } from '@/ui/theme'
 
 // Segura a splash até a Geist carregar, para a tela não piscar com a fonte do sistema.
 SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -16,6 +17,7 @@ function Guard() {
   const { token, ready, deveTrocarSenha, termos } = useAuth()
   const segments = useSegments()
   const router = useRouter()
+  const cores = useCores()
 
   useEffect(() => {
     if (!ready) return
@@ -43,7 +45,8 @@ function Guard() {
     return () => sub.remove()
   }, [router])
 
-  return <Stack screenOptions={{ headerShown: false }} />
+  // O fundo da navegação acompanha o tema: sem clarão branco na troca de tela no modo escuro.
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.bg } }} />
 }
 
 // Com o app aberto, o aviso do dia também aparece (sem som: é um lembrete).
@@ -70,7 +73,8 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        {/* "auto": ícones escuros no tema claro e claros no escuro. */}
+        <StatusBar style="auto" />
         <AuthProvider>
           <Guard />
         </AuthProvider>
