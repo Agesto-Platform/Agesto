@@ -157,7 +157,8 @@ export const DONO: Secao[] = [
         </ol>
         <p className="passos-nota">
           A <b>Agenda</b> mostra o mês em <b>Calendário</b> ou no <b>Mapa</b>, com filtro por responsável. O sino na barra
-          do topo avisa os atendimentos pendentes de hoje e os atrasados. Cancelar um atendimento devolve ao estoque os
+          do topo avisa os atendimentos pendentes de hoje e os atrasados; <b>Marcar como lida</b> tira o aviso da contagem,
+          sem mudar o atendimento. Cancelar um atendimento devolve ao estoque os
           produtos que ele tinha baixado.
         </p>
       </>
