@@ -16,10 +16,12 @@ namespace MicroERP.Api.Controllers;
 public sealed class AtendimentoController : ApiControllerBase
 {
     private readonly IAtendimentoService _atendimentoService;
+    private readonly IItensAtendimentoService _itensAtendimentoService;
 
-    public AtendimentoController(IAtendimentoService atendimentoService)
+    public AtendimentoController(IAtendimentoService atendimentoService, IItensAtendimentoService itensAtendimentoService)
     {
         _atendimentoService = atendimentoService;
+        _itensAtendimentoService = itensAtendimentoService;
     }
 
     [HttpGet]
@@ -95,6 +97,20 @@ public sealed class AtendimentoController : ApiControllerBase
         return Ok(new ApiResponse { Success = true, Message = "Avisos encontrados.", Data = avisos });
     }
 
+    // Visão geral: só o próximo pendente, sem baixar a agenda do mês. Data nula = nada agendado.
+    [HttpGet("proximo")]
+    [Authorize(Policy = Policies.Dono)]
+    [Documentar("Próximo atendimento pendente agendado, ou nulo.", typeof(ProximoAtendimentoResponse))]
+    public async Task<ActionResult<ApiResponse>> GetProximo(CancellationToken cancellationToken)
+    {
+        if (!TryGetEmpresaId(out var empresaId))
+            return Unauthorized(new ApiResponse { Success = false, Message = "Empresa não identificada no token." });
+
+        var proximo = await _atendimentoService.GetProximoAsync(empresaId, cancellationToken);
+        var mensagem = proximo is null ? "Nenhum atendimento agendado." : "Próximo atendimento encontrado.";
+        return Ok(new ApiResponse { Success = true, Message = mensagem, Data = proximo });
+    }
+
     [HttpGet("{id:long}")]
     [Authorize(Policy = Policies.Dono)]
     [Documentar("Um atendimento, com os itens.", typeof(AtendimentoResponse), StatusCodes.Status404NotFound)]
@@ -135,6 +151,34 @@ public sealed class AtendimentoController : ApiControllerBase
         catch (NotFoundException ex)
         {
             return NotFound(new ApiResponse { Success = false, Message = ex.Message });
+        }
+    }
+
+    // Vários itens de uma vez (materiais sugeridos, empreitada): todos ou nenhum.
+    [HttpPost("{id:long}/itens")]
+    [Authorize(Policy = Policies.Dono)]
+    [Documentar("Adiciona vários itens ao atendimento, todos ou nenhum. Produtos baixam o estoque.", typeof(ItensAtendimentoResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, Status = StatusCodes.Status201Created)]
+    public async Task<ActionResult<ApiResponse>> AdicionarItens(long id, [FromBody] ItensAtendimentoCreateRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetEmpresaId(out var empresaId))
+            return Unauthorized(new ApiResponse { Success = false, Message = "Empresa não identificada no token." });
+
+        try
+        {
+            var itens = await _itensAtendimentoService.AdicionarAsync(empresaId, id, request.Itens, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, new ApiResponse { Success = true, Message = "Itens adicionados com sucesso.", Data = itens });
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new ApiResponse { Success = false, Message = ex.Message });
+        }
+        catch (Exception ex) when (ex is ArgumentException or EstoqueInsuficienteException)
+        {
+            return BadRequest(new ApiResponse { Success = false, Message = ex.Message });
+        }
+        catch (EstoqueAlteradoException ex)
+        {
+            return Conflict(new ApiResponse { Success = false, Message = ex.Message });
         }
     }
 

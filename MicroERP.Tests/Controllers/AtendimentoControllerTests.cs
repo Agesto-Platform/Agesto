@@ -65,7 +65,7 @@ public sealed class AtendimentoControllerTests
     private static AtendimentoController BuildController(Mock<IAtendimentoService> svc, params Claim[] claims)
     {
         var identity = new ClaimsIdentity(claims, "TestAuth");
-        return new AtendimentoController(svc.Object)
+        return new AtendimentoController(svc.Object, Mock.Of<IItensAtendimentoService>())
         {
             ControllerContext = new ControllerContext
             {

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MicroERP.Api.Data;
+using MicroERP.Api.DTOs;
 using MicroERP.Api.Enums;
 using MicroERP.Api.Models;
 using MicroERP.Api.Repositories.Interfaces;
@@ -122,10 +123,7 @@ public sealed class AtendimentoRepository : IAtendimentoRepository
             query = query.Where(a => a.UsuarioId == usuarioId.Value);
         }
 
-        // Enriquecimento p/ agenda mobile (evita N+1): cliente + itens com seus
-        // catalogos. Itens soft-deletados sao filtrados no mapeamento (service).
-        return await IncluirParaAgenda(query)
-            .OrderBy(a => a.DataAgendada ?? a.DataRegistro)
+        return await ParaAgenda(query.OrderBy(a => a.DataAgendada ?? a.DataRegistro).ThenBy(a => a.Id))
             .ToListAsync(cancellationToken);
     }
 
@@ -134,11 +132,29 @@ public sealed class AtendimentoRepository : IAtendimentoRepository
     public async Task<List<Atendimento>> GetPendentesAgendadosAsync(long empresaId, DateTime? de, DateTime ate, long? usuarioId, int limite, CancellationToken cancellationToken)
     {
         var query = PendentesAgendados(empresaId, de, ate, usuarioId);
+        // Desempate pelo Id: as consultas dos itens repetem este corte e precisam cair nos mesmos.
         query = de.HasValue
-            ? query.OrderBy(a => a.DataAgendada)
-            : query.OrderByDescending(a => a.DataAgendada);
-        return await IncluirParaAgenda(query.Take(limite)).ToListAsync(cancellationToken);
+            ? query.OrderBy(a => a.DataAgendada).ThenBy(a => a.Id)
+            : query.OrderByDescending(a => a.DataAgendada).ThenByDescending(a => a.Id);
+        return await ParaAgenda(query.Take(limite)).ToListAsync(cancellationToken);
     }
+
+    public Task<ProximoAtendimentoResponse?> GetProximoAsync(long empresaId, DateTime aPartirDe, CancellationToken cancellationToken) =>
+        _dbContext.Atendimentos
+            .AsNoTracking()
+            .Where(a => a.EmpresaId == empresaId
+                        && a.DeletedAt == null
+                        && a.Status == StatusAtendimento.Pendente
+                        && a.DataAgendada >= aPartirDe)
+            .OrderBy(a => a.DataAgendada).ThenBy(a => a.Id)
+            .Select(a => new ProximoAtendimentoResponse
+            {
+                Id = a.Id,
+                DataAgendada = a.DataAgendada!.Value,
+                // Excluído = ausente.
+                ClienteNome = a.Cliente!.DeletedAt == null ? a.Cliente.Nome : string.Empty
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
     public Task<int> ContarPendentesAgendadosAsync(long empresaId, DateTime? de, DateTime ate, long? usuarioId, CancellationToken cancellationToken) =>
         PendentesAgendados(empresaId, de, ate, usuarioId).CountAsync(cancellationToken);
@@ -157,11 +173,59 @@ public sealed class AtendimentoRepository : IAtendimentoRepository
         return query;
     }
 
-    private static IQueryable<Atendimento> IncluirParaAgenda(IQueryable<Atendimento> query) =>
+    // Só os campos que AtendimentoService.MapAgendaItem usa, com serviços e produtos em
+    // consultas separadas: juntos numa só, cada serviço se repetia para cada produto do
+    // atendimento, com o cliente inteiro em cada linha.
+    private static IQueryable<Atendimento> ParaAgenda(IQueryable<Atendimento> query) =>
         query
-            .Include(a => a.Cliente)
-            .Include(a => a.ItensServico).ThenInclude(i => i.Servico)
-            .Include(a => a.ItensProduto).ThenInclude(i => i.Produto);
+            .Select(a => new Atendimento
+            {
+                Id = a.Id,
+                Uuid = a.Uuid,
+                DataAgendada = a.DataAgendada,
+                DataRegistro = a.DataRegistro,
+                Status = a.Status,
+                ValorTotal = a.ValorTotal,
+                UsuarioId = a.UsuarioId,
+                ClienteId = a.ClienteId,
+                Cliente = new Cliente
+                {
+                    Nome = a.Cliente!.Nome,
+                    Telefone = a.Cliente.Telefone,
+                    Logradouro = a.Cliente.Logradouro,
+                    Numero = a.Cliente.Numero,
+                    Bairro = a.Cliente.Bairro,
+                    Cidade = a.Cliente.Cidade,
+                    Cep = a.Cliente.Cep,
+                    Latitude = a.Cliente.Latitude,
+                    Longitude = a.Cliente.Longitude,
+                    DeletedAt = a.Cliente.DeletedAt
+                },
+                ItensServico = a.ItensServico
+                    .Where(i => i.DeletedAt == null)
+                    .OrderBy(i => i.Id)
+                    .Select(i => new ItemServico
+                    {
+                        Id = i.Id,
+                        Quantidade = i.Quantidade,
+                        PrecoUnitario = i.PrecoUnitario,
+                        Subtotal = i.Subtotal,
+                        Servico = new Servico { Descricao = i.Servico!.Descricao }
+                    }).ToList(),
+                ItensProduto = a.ItensProduto
+                    .Where(i => i.DeletedAt == null)
+                    .OrderBy(i => i.Id)
+                    .Select(i => new ItemProduto
+                    {
+                        Id = i.Id,
+                        // Sem descrição própria, vale o nome do catálogo.
+                        Descricao = i.Descricao ?? i.Produto!.Nome,
+                        Quantidade = i.Quantidade,
+                        PrecoUnitario = i.PrecoUnitario,
+                        Subtotal = i.Subtotal
+                    }).ToList()
+            })
+            .AsSplitQuery();
 
     public async Task<List<Atendimento>> GetHistoricoAsync(long empresaId, DateTime de, DateTime ate, long? usuarioId, int limite, CancellationToken cancellationToken)
     {
@@ -177,12 +241,10 @@ public sealed class AtendimentoRepository : IAtendimentoRepository
             query = query.Where(a => a.UsuarioId == usuarioId.Value);
         }
 
-        return await query
-            .OrderByDescending(a => a.DataAgendada ?? a.DataRegistro)
-            .Take(limite)
-            .Include(a => a.Cliente)
-            .Include(a => a.ItensServico).ThenInclude(i => i.Servico)
-            .Include(a => a.ItensProduto).ThenInclude(i => i.Produto)
+        return await ParaAgenda(query
+                .OrderByDescending(a => a.DataAgendada ?? a.DataRegistro)
+                .ThenByDescending(a => a.Id)
+                .Take(limite))
             .ToListAsync(cancellationToken);
     }
 

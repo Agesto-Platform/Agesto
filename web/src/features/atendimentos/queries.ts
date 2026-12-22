@@ -7,9 +7,9 @@ import type {
   AtendimentoInput,
   AtendimentoUpdate,
   ItemProdutoResp,
-  ItemProdutoInput,
   ItemServicoResp,
-  ItemServicoInput,
+  ItemAtendimentoInput,
+  ItensAtendimentoResp,
   FormaRecebimento,
   Pagina,
   StatusAtendimento,
@@ -116,18 +116,15 @@ function invalidateItens(qc: QueryClient, atId: number) {
   qc.invalidateQueries({ queryKey: ['produto', 'list'] })
 }
 
-export function useAddItemProduto(atId: number) {
+/**
+ * Adiciona um ou mais itens num envio só: entram todos ou nenhum. Chame uma vez com a
+ * lista inteira; em laço, a trava contra envio duplo descarta os seguintes.
+ */
+export function useAddItens(atId: number) {
   const qc = useQueryClient()
   return useMutacaoUnica({
-    mutationFn: (body: ItemProdutoInput) => api.post<ItemProdutoResp>('/api/itemproduto', body),
-    onSuccess: () => invalidateItens(qc, atId),
-  })
-}
-
-export function useAddItemServico(atId: number) {
-  const qc = useQueryClient()
-  return useMutacaoUnica({
-    mutationFn: (body: ItemServicoInput) => api.post<ItemServicoResp>('/api/itemservico', body),
+    mutationFn: (itens: ItemAtendimentoInput[]) =>
+      api.post<ItensAtendimentoResp>(`${PATH}/${atId}/itens`, { itens }),
     onSuccess: () => invalidateItens(qc, atId),
   })
 }

@@ -71,6 +71,61 @@ public sealed class AgendaHistoricoAvisosTests
         Assert.Equal(2, avisos.TotalAtrasados);
     }
 
+    [Fact]
+    public async Task Proximo_OPendenteMaisPertoDeAgora_DaEmpresa()
+    {
+        await using var connection = AbrirSqlite(out var options);
+        await SeedAsync(options);
+        await using var db = new AppDbContext(options);
+
+        // De manhã, o 4 (pendente, 14/11 13h UTC): nem o cancelado, nem o excluído, nem o da outra empresa.
+        var proximo = await BuildService(db, new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero)).GetProximoAsync(1, CancellationToken.None);
+        Assert.Equal((4L, "Vó Joana", Utc(2026, 11, 14, 13)), (proximo!.Id, proximo.ClienteNome, proximo.DataAgendada));
+
+        // Depois dele não sobra pendente.
+        Assert.Null(await BuildService(db, new DateTimeOffset(2026, 11, 14, 13, 1, 0, TimeSpan.Zero)).GetProximoAsync(1, CancellationToken.None));
+    }
+
+    // Serviços e produtos vêm em consultas separadas: nada se repete nem some, e o que a
+    // agenda mostra continua igual.
+    [Fact]
+    public async Task Agenda_ComVariosItens_TrazCadaUmUmaVez_SemOsExcluidos()
+    {
+        await using var connection = AbrirSqlite(out var options);
+        await SeedAsync(options);
+        await using (var seed = new AppDbContext(options))
+        {
+            var cliente = await seed.Clientes.SingleAsync(c => c.Id == 1);
+            (cliente.Logradouro, cliente.Numero, cliente.Bairro, cliente.Telefone, cliente.Latitude) = ("Rua A", "10", "Centro", "85999", -3.7);
+            seed.Servicos.AddRange(
+                new Servico { Id = 1, Uuid = Guid.NewGuid(), Descricao = "Limpeza", EmpresaId = 1 },
+                new Servico { Id = 2, Uuid = Guid.NewGuid(), Descricao = "Carga de gás", EmpresaId = 1 });
+            seed.Produtos.Add(new Produto { Id = 1, Uuid = Guid.NewGuid(), Nome = "Gás", Preco = 1m, EmpresaId = 1 });
+            await seed.SaveChangesAsync(); // o catálogo antes, para os itens manterem a ordem
+            seed.ItemServicos.AddRange(
+                new ItemServico { Uuid = Guid.NewGuid(), AtendimentoId = 4, ServicoId = 1, Quantidade = 1, Subtotal = 1m, DeletedAt = DateTime.UtcNow },
+                new ItemServico { Uuid = Guid.NewGuid(), AtendimentoId = 4, ServicoId = 2, Quantidade = 2, PrecoUnitario = 5m, Subtotal = 10m },
+                new ItemServico { Uuid = Guid.NewGuid(), AtendimentoId = 4, ServicoId = 1, Quantidade = 1, Subtotal = 1m });
+            seed.ItemProdutos.AddRange(
+                new ItemProduto { Uuid = Guid.NewGuid(), AtendimentoId = 4, ProdutoId = 1, Quantidade = 3, Subtotal = 3m },
+                new ItemProduto { Uuid = Guid.NewGuid(), AtendimentoId = 4, Descricao = "Fita", Quantidade = 1, Subtotal = 2m },
+                new ItemProduto { Uuid = Guid.NewGuid(), AtendimentoId = 1, Descricao = "De outro atendimento", Quantidade = 1, Subtotal = 2m });
+            await seed.SaveChangesAsync();
+        }
+        await using var db = new AppDbContext(options);
+
+        var agenda = await BuildService(db, DateTimeOffset.UtcNow).GetAgendaAsync(1, De, Ate, null, historico: true, CancellationToken.None);
+
+        var item = agenda.Single(a => a.Id == 4);
+        Assert.Equal(["Carga de gás", "Limpeza", "Gás", "Fita"], item.Itens.Select(i => i.Descricao).ToArray());
+        Assert.Equal((2, 5m, 10m), (item.Itens[0].Quantidade, item.Itens[0].PrecoUnitario, item.Itens[0].Subtotal));
+        Assert.Equal("Carga de gás", item.Resumo);
+        Assert.Equal(("Vó Joana", "85999", "Rua A, 10 — Centro", "Rua A, 10, Centro", -3.7),
+            (item.ClienteNome, item.ClienteTelefone, item.EnderecoResumo, item.EnderecoCompleto, item.Latitude));
+        Assert.Equal("De outro atendimento", agenda.Single(a => a.Id == 1).Resumo);
+        Assert.Equal("Atendimento", agenda.Single(a => a.Id == 5).Resumo);
+    }
+
     // Empresa 1, agente 5:
     // 1 pendente agendado 12/11 (atrasado), 2 pendente agendado 10/11 (atrasado),
     // 3 concluído registrado 05/11 sem agendamento (histórico), 4 pendente hoje 14/11 10h,

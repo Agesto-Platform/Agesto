@@ -179,6 +179,7 @@ public sealed class RotulosItensTests
         var atendimentoService = new AtendimentoService(new AtendimentoRepository(db), new ClienteRepository(db), new ItemProdutoRepository(db),
             new ItemServicoRepository(db), new ProdutoRepository(db), new ConfiguracaoRepository(db), new UsuarioRepository(db));
         return new OrcamentoService(new OrcamentoRepository(db), new ClienteRepository(db), atendimentoService,
-            BuildItemProduto(db), BuildItemServico(db));
+            new ItensAtendimentoService(new AtendimentoRepository(db), new ItemProdutoRepository(db), new ItemServicoRepository(db),
+                new ProdutoRepository(db), new ServicoRepository(db), new ConfiguracaoRepository(db)));
     }
 }

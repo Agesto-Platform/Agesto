@@ -1,18 +1,29 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
-import { periodRange, agendaRange } from './period'
-import type { AgendaPeriod, Period } from '../layout/PeriodSwitch'
-import type { DashboardResponse, AgendaItem, AvisosAgenda } from '../types/api'
+import { periodRange } from './period'
+import type { Period } from '../layout/PeriodSwitch'
+import type { DashboardResponse, BlocoDashboard, AgendaItem, AvisosAgenda, ProximoAtendimento } from '../types/api'
 
-/** Dashboard consolidado do período selecionado. */
-export function useDashboard(period: Period) {
+/**
+ * Dashboard do período selecionado. Com `blocos`, a API calcula e devolve só essas partes;
+ * se o dashboard inteiro já está em cache (veio da Visão geral), nem vai à rede.
+ */
+export function useDashboard<B extends BlocoDashboard = BlocoDashboard>(period: Period, blocos?: readonly B[]) {
+  const qc = useQueryClient()
   const { de, ate } = periodRange(period)
-  return useQuery({
-    queryKey: ['dashboard', period],
+  const inteiro = () => {
+    const estado = blocos && qc.getQueryState<DashboardResponse>(['dashboard', period])
+    return estado && !estado.isInvalidated ? estado : undefined
+  }
+  return useQuery<Pick<DashboardResponse, 'de' | 'ate' | B>>({
+    queryKey: blocos ? ['dashboard', period, ...blocos] : ['dashboard', period],
     queryFn: () =>
-      api.get<DashboardResponse>(
-        `/api/metrics/dashboard?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`,
+      api.get(
+        `/api/metrics/dashboard?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}` +
+          (blocos ? `&blocos=${blocos.join(',')}` : ''),
       ),
+    initialData: () => inteiro()?.data,
+    initialDataUpdatedAt: () => inteiro()?.dataUpdatedAt,
   })
 }
 
@@ -40,14 +51,10 @@ export function useAvisos() {
   })
 }
 
-/** Agenda de atendimentos agendados no período (enriquecida). */
-export function useAgenda(period: AgendaPeriod) {
-  const { de, ate } = agendaRange(period)
+/** Próximo atendimento pendente agendado (null quando não há), para a Visão geral. */
+export function useProximoAtendimento() {
   return useQuery({
-    queryKey: ['agenda', period],
-    queryFn: () =>
-      api.get<AgendaItem[]>(
-        `/api/atendimento/agenda?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`,
-      ),
+    queryKey: ['agenda', 'proximo'],
+    queryFn: () => api.get<ProximoAtendimento | null>('/api/atendimento/proximo'),
   })
 }

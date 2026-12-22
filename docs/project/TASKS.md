@@ -111,6 +111,21 @@
 
 ---
 
+## Panel and API speed (22/12/2026)
+
+> Fewer requests and fewer database round trips on Render Free (0.1 CPU). No migration. Jira: KAN-125. Status: in review, not merged. Tested with SQLite and mocks, not against a real PostgreSQL.
+
+| ID | Change | Where |
+|---|---|---|
+| VEL-01 | Bug fix: "Adicionar sugeridos" saved only the first material but said all were added, because the double-click lock dropped the other requests. It now sends one request with the whole list | `AtendimentoDetail.tsx` |
+| VEL-02 | `POST /api/atendimento/{id}/itens`: up to 100 items, all or none, in one transaction, with one stock update per product and one total. The web uses it for every added item, and the orçamento conversion uses the same service | `ItensAtendimentoService.cs` |
+| VEL-03 | Browsers keep the CORS preflight for 2 hours. The panel's period now ends at the end of today, so the dashboard URL stays the same all day. The stock-out forecast counts days by duration (it counted one extra day after 21:00 in Brasília) and "produto parado" still counts 30 days from now | `Program.cs`, `period.ts`, `MetricasRepository.cs` |
+| VEL-04 | Smaller responses: `GET /api/atendimento/proximo` for the Visão geral, `?blocos=` on the dashboard for Produtos and Serviços, and the agenda query reads only the fields it shows, with services and products in separate queries | `AtendimentoRepository.cs`, `MetricasService.cs`, `web/src/lib/queries.ts` |
+| VEL-05 | The empresa's configuration stays in memory for up to 5 minutes and is cleared on save. The sync still reads it from the database | `ConfiguracaoRepository.cs` |
+| VEL-06 | Left for later: caching the token check for 30 s, because a blocked user could stay active for that time | `TokenRevalidator.cs` |
+
+---
+
 ## Correções da auditoria de 17/11/2026
 
 > Auditoria completa da `develop` `0be630f`, com API local e PostgreSQL descartável (relatório local do Davi, fora do repositório). Os três achados abaixo foram corrigidos em 17/11 a pedido do Davi; os demais seguem só no relatório. Update 23/11/2026: the API and web fixes are in `main` since 18/11 (PR #224); the app fixes reach phones only in the next APK and were not tested on a device.

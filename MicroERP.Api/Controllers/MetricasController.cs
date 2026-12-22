@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Enums;
 using MicroERP.Api.Http;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -64,13 +65,13 @@ public sealed class MetricasController : ApiControllerBase
     }
 
     [HttpGet("dashboard")]
-    [Documentar("Números da Visão geral do painel.", typeof(DashboardResponse))]
-    public async Task<ActionResult<ApiResponse>> GetDashboard([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
+    [Documentar("Números da Visão geral do painel. Com ?blocos=estoque,vendas, só os blocos pedidos.", typeof(DashboardResponse))]
+    public async Task<ActionResult<ApiResponse>> GetDashboard([FromQuery] DateTime? de, [FromQuery] DateTime? ate, [FromQuery] BlocosDashboard? blocos, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
             return Unauthorized(new ApiResponse { Success = false, Message = "Empresa não identificada no token." });
 
-        var dashboard = await _metricasService.GetDashboardAsync(empresaId, de, ate, cancellationToken);
+        var dashboard = await _metricasService.GetDashboardAsync(empresaId, de, ate, blocos ?? BlocosDashboard.Todos, cancellationToken);
         return Ok(new ApiResponse { Success = true, Message = "Dashboard consolidado.", Data = dashboard });
     }
 }

@@ -49,6 +49,13 @@ public sealed class ServicoRepository : IServicoRepository
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 
+    // Vários de uma vez (só leitura), para o lançamento em lote não ir ao banco por serviço.
+    public Task<List<Servico>> GetPorIdsAsync(long empresaId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+        _dbContext.Servicos
+            .AsNoTracking()
+            .Where(s => s.EmpresaId == empresaId && ids.Contains(s.Id) && s.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+
     public async Task<Servico?> GetByDescricaoAsync(long empresaId, string descricao, CancellationToken cancellationToken)
     {
         var alvo = descricao.Trim().ToLower();
