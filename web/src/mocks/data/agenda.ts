@@ -95,6 +95,17 @@ export const agendaHandlers = [
     return HttpResponse.json(ok(items, 'Agenda encontrada.'))
   }),
 
+  // Visão geral: o pendente mais perto de agora, ou null (como a API).
+  http.get('*/api/atendimento/proximo', () => {
+    const agora = new Date().toISOString()
+    const proximo = agendaSeed
+      .filter((i) => i.status === 'Pendente' && i.dataAgendada && i.dataAgendada >= agora)
+      .sort((a, b) => a.dataAgendada!.localeCompare(b.dataAgendada!))[0]
+    return HttpResponse.json(
+      ok(proximo ? { id: proximo.id, dataAgendada: proximo.dataAgendada, clienteNome: proximo.clienteNome } : null),
+    )
+  }),
+
   // Sino: pendentes agendados para hoje e os atrasados (como a API).
   http.get('*/api/atendimento/avisos', () => {
     const inicio = new Date()

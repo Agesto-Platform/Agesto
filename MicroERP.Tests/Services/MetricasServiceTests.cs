@@ -237,6 +237,60 @@ public sealed class MetricasServiceTests
         Assert.Equal(new long[] { 3, 4 }, paradosIds);
     }
 
+    // O painel pede do 00:00 do primeiro dia às 23:59 do último, no horário de Brasília
+    // (que em UTC já é o dia seguinte): 7 dias são 7, não 8.
+    [Fact]
+    public async Task GetEstoque_PeriodoAteOFimDoDiaDeBrasilia_NaoContaUmDiaAMais()
+    {
+        await using var db = CreateContext();
+        db.Produtos.Add(Produto(1, "Gás", empresaId: 1, estoque: 7));
+        AddAtendimentoComProduto(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 0,
+            new DateTime(2026, 6, 5, 15, 0, 0, DateTimeKind.Utc), (produtoId: 1, qtd: 7, subtotal: 0m));
+        await db.SaveChangesAsync();
+
+        var estoque = await new MetricasService(new MetricasRepository(db)).GetEstoqueAsync(1,
+            new DateTime(2026, 6, 1, 3, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 6, 8, 2, 59, 59, 999, DateTimeKind.Utc), CancellationToken.None);
+
+        var ruptura = Assert.Single(estoque.RupturaIminente);
+        Assert.Equal(1, ruptura.ConsumoDiarioMedio);
+        Assert.Equal(7, ruptura.DiasAteRuptura);
+    }
+
+    [Fact]
+    public async Task GetEstoque_PeriodoAteOFimDeHoje_ContaOsTrintaDiasDeAgora()
+    {
+        await using var db = CreateContext();
+        var agora = DateTime.UtcNow;
+        db.Produtos.AddRange(Produto(1, "Ainda não", empresaId: 1, estoque: 5), Produto(2, "Parado", empresaId: 1, estoque: 5));
+        AddAtendimentoComProduto(db, atId: 1, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 0,
+            agora.AddDays(-30).AddMinutes(30), (produtoId: 1, qtd: 1, subtotal: 0m));
+        AddAtendimentoComProduto(db, atId: 2, empresaId: 1, StatusAtendimento.Concluido, valorTotal: 0,
+            agora.AddDays(-30).AddMinutes(-30), (produtoId: 2, qtd: 1, subtotal: 0m));
+        await db.SaveChangesAsync();
+
+        var estoque = await new MetricasService(new MetricasRepository(db))
+            .GetEstoqueAsync(1, agora.AddDays(-6), agora.AddHours(12), CancellationToken.None);
+
+        Assert.Equal(2, Assert.Single(estoque.ProdutosParados).ProdutoId);
+    }
+
+    [Fact]
+    public async Task GetDashboard_SoOsBlocosPedidos_OsOutrosVaoNulos()
+    {
+        await using var db = CreateContext();
+        db.Produtos.Add(Produto(1, "Cano", empresaId: 1, estoque: 50));
+        await db.SaveChangesAsync();
+
+        var dash = await new MetricasService(new MetricasRepository(db))
+            .GetDashboardAsync(1, De, Ate, BlocosDashboard.Estoque | BlocosDashboard.Vendas, CancellationToken.None);
+
+        Assert.NotEmpty(dash.Estoque.Giro);
+        Assert.NotNull(dash.Vendas);
+        Assert.Null(dash.Servicos);
+        Assert.Null(dash.Rentabilidade);
+    }
+
     [Fact]
     public async Task GetDashboard_ConsolidaOsTresBlocosComPeriodo()
     {

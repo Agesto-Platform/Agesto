@@ -8,6 +8,8 @@ public interface IAtendimentoService
     Task<AtendimentoContagemResponse> ContarPorStatusAsync(long empresaId, CancellationToken cancellationToken);
     Task<IReadOnlyList<AgendaItemResponse>> GetAgendaAsync(long empresaId, DateTime? de, DateTime? ate, long? agenteId, bool historico, CancellationToken cancellationToken);
     Task<AvisosAgendaResponse> GetAvisosAsync(long empresaId, long? agenteId, CancellationToken cancellationToken);
+    // O pendente agendado mais perto de agora, ou null.
+    Task<ProximoAtendimentoResponse?> GetProximoAsync(long empresaId, CancellationToken cancellationToken);
     Task<AtendimentoResponse> GetByIdAsync(long empresaId, long id, CancellationToken cancellationToken);
     Task<AtendimentoResponse> CreateAsync(long empresaId, long usuarioId, AtendimentoCreateRequest request, CancellationToken cancellationToken);
     Task<AtendimentoResponse> UpdateAsync(long empresaId, long id, AtendimentoUpdateRequest request, CancellationToken cancellationToken);

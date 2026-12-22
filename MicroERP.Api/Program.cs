@@ -86,6 +86,7 @@ builder.Services.AddScoped<IItemProdutoRepository, ItemProdutoRepository>();
 builder.Services.AddScoped<IItemProdutoService, ItemProdutoService>();
 builder.Services.AddScoped<IItemServicoRepository, ItemServicoRepository>();
 builder.Services.AddScoped<IItemServicoService, ItemServicoService>();
+builder.Services.AddScoped<IItensAtendimentoService, ItensAtendimentoService>();
 builder.Services.AddScoped<IConfiguracaoRepository, ConfiguracaoRepository>();
 builder.Services.AddScoped<IConfiguracaoService, ConfiguracaoService>();
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
@@ -291,7 +292,9 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              // Sem isto o navegador repete o OPTIONS a cada 5 s; 2 h é o teto do Chrome.
+              .SetPreflightMaxAge(TimeSpan.FromHours(2));
         // O cookie de sessão (KAN-33) só vai nas chamadas do web com credenciais liberadas.
         if (CookieDeSessao.Ligado(builder.Configuration))
             policy.AllowCredentials();

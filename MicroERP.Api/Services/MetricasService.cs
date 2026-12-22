@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Enums;
 using MicroERP.Api.Repositories.Interfaces;
 using MicroERP.Api.Services.Interfaces;
 
@@ -37,23 +38,25 @@ public sealed class MetricasService : IMetricasService
         return _metricasRepository.GetEstoqueAsync(empresaId, inicio, fim, cancellationToken);
     }
 
-    public async Task<DashboardResponse> GetDashboardAsync(long empresaId, DateTime? de, DateTime? ate, CancellationToken cancellationToken)
+    public Task<DashboardResponse> GetDashboardAsync(long empresaId, DateTime? de, DateTime? ate, CancellationToken cancellationToken) =>
+        GetDashboardAsync(empresaId, de, ate, BlocosDashboard.Todos, cancellationToken);
+
+    public async Task<DashboardResponse> GetDashboardAsync(long empresaId, DateTime? de, DateTime? ate, BlocosDashboard blocos, CancellationToken cancellationToken)
     {
         var (inicio, fim) = ResolvePeriodo(de, ate);
-
-        var rentabilidade = await _metricasRepository.GetRentabilidadeAsync(empresaId, inicio, fim, cancellationToken);
-        var vendas = await _metricasRepository.GetVendasAsync(empresaId, inicio, fim, cancellationToken);
-        var servicos = await _metricasRepository.GetServicosAsync(empresaId, inicio, fim, cancellationToken);
-        var estoque = await _metricasRepository.GetEstoqueAsync(empresaId, inicio, fim, cancellationToken);
 
         return new DashboardResponse
         {
             De = inicio,
             Ate = fim,
-            Rentabilidade = rentabilidade,
-            Vendas = vendas,
-            Servicos = servicos,
-            Estoque = estoque
+            Rentabilidade = blocos.HasFlag(BlocosDashboard.Rentabilidade)
+                ? await _metricasRepository.GetRentabilidadeAsync(empresaId, inicio, fim, cancellationToken) : null!,
+            Vendas = blocos.HasFlag(BlocosDashboard.Vendas)
+                ? await _metricasRepository.GetVendasAsync(empresaId, inicio, fim, cancellationToken) : null!,
+            Servicos = blocos.HasFlag(BlocosDashboard.Servicos)
+                ? await _metricasRepository.GetServicosAsync(empresaId, inicio, fim, cancellationToken) : null!,
+            Estoque = blocos.HasFlag(BlocosDashboard.Estoque)
+                ? await _metricasRepository.GetEstoqueAsync(empresaId, inicio, fim, cancellationToken) : null!
         };
     }
 

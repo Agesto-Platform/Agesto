@@ -28,18 +28,29 @@ internal static class EstoqueDosItens
     public static async Task BaixarAsync(IEnumerable<ItemProduto> itens, long empresaId,
         IProdutoRepository produtoRepository, CancellationToken cancellationToken)
     {
-        var pendentes = itens.Where(i => !i.EstoqueBaixado && i.ProdutoId.HasValue && i.DeletedAt == null).ToList();
+        var pendentes = Pendentes(itens);
         var produtos = new Dictionary<long, Produto>();
-        foreach (var grupo in pendentes.GroupBy(i => i.ProdutoId!.Value))
+        foreach (var produtoId in pendentes.Select(i => i.ProdutoId!.Value).Distinct())
         {
-            var produto = await produtoRepository.GetByIdAsync(empresaId, grupo.Key, true, cancellationToken);
-            if (produto is null) continue; // produto excluído: não há o que baixar
-            if (produto.QuantidadeEstoque < grupo.Sum(i => i.Quantidade))
-                throw new EstoqueInsuficienteException(produto.Nome);
-            produtos[produto.Id] = produto;
+            var produto = await produtoRepository.GetByIdAsync(empresaId, produtoId, true, cancellationToken);
+            if (produto is not null) produtos[produto.Id] = produto; // excluído: não há o que baixar
         }
 
-        foreach (var item in pendentes.Where(i => produtos.ContainsKey(i.ProdutoId!.Value)))
+        Baixar(pendentes, produtos);
+    }
+
+    // O mesmo, com os produtos (rastreados) já carregados por quem chama.
+    public static void Baixar(IEnumerable<ItemProduto> itens, IReadOnlyDictionary<long, Produto> produtos)
+    {
+        var pendentes = Pendentes(itens).Where(i => produtos.ContainsKey(i.ProdutoId!.Value)).ToList();
+        foreach (var grupo in pendentes.GroupBy(i => i.ProdutoId!.Value))
+        {
+            var produto = produtos[grupo.Key];
+            if (produto.QuantidadeEstoque < grupo.Sum(i => i.Quantidade))
+                throw new EstoqueInsuficienteException(produto.Nome);
+        }
+
+        foreach (var item in pendentes)
         {
             var produto = produtos[item.ProdutoId!.Value];
             produto.QuantidadeEstoque -= item.Quantidade;
@@ -47,4 +58,7 @@ internal static class EstoqueDosItens
             item.EstoqueBaixado = true;
         }
     }
+
+    private static List<ItemProduto> Pendentes(IEnumerable<ItemProduto> itens) =>
+        itens.Where(i => !i.EstoqueBaixado && i.ProdutoId.HasValue && i.DeletedAt == null).ToList();
 }

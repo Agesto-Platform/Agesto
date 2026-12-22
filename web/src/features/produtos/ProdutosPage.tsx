@@ -41,7 +41,7 @@ export function ProdutosPage() {
   const updateConfig = useUpdateConfiguracao()
   const controlaEstoque = config.data?.controlaEstoque ?? true
   // vendidos, receita e alertas de estoque do mês corrente
-  const dash = useDashboard('mes')
+  const dash = useDashboard('mes', ['estoque', 'vendas'])
 
   const [q, setQ] = useState('')
   // Hora da abertura da tela: base dos "dias sem saída" e do mês das colunas.

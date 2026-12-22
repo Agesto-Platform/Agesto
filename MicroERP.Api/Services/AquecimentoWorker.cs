@@ -96,6 +96,8 @@ public sealed class AquecimentoWorker : BackgroundService
             await sp.GetRequiredService<IAtendimentoService>().GetPaginaAsync(EmpresaInexistente, pagina, new AtendimentoFiltroQuery(), ct));
         yield return ("agenda", async (sp, ct) =>
             await sp.GetRequiredService<IAtendimentoService>().GetAgendaAsync(EmpresaInexistente, hoje.AddDays(-7), hoje.AddDays(30), null, false, ct));
+        yield return ("proximo", async (sp, ct) =>
+            await sp.GetRequiredService<IAtendimentoService>().GetProximoAsync(EmpresaInexistente, ct));
         yield return ("avisos", async (sp, ct) =>
             await sp.GetRequiredService<IAtendimentoService>().GetAvisosAsync(EmpresaInexistente, null, ct));
         yield return ("clientes", async (sp, ct) =>

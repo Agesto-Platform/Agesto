@@ -4,9 +4,8 @@ import type {
   AtendimentoInput,
   AtendimentoUpdate,
   ItemProdutoResp,
-  ItemProdutoInput,
+  ItemAtendimentoInput,
   ItemServicoResp,
-  ItemServicoInput,
 } from '../../types/api'
 import { ok, fail } from '../lib/http'
 import { produtoStore } from './produtos'
@@ -164,6 +163,55 @@ export const atendimentoHandlers = [
     return HttpResponse.json(ok(null, 'Atendimento removido.'))
   }),
 
+  // ---- Itens em lote: todos ou nenhum, como a API ----
+  http.post('*/api/atendimento/:id/itens', async ({ params, request }) => {
+    const atendimentoId = Number(params.id)
+    const { itens } = (await request.json()) as { itens: ItemAtendimentoInput[] }
+    const at = atendimentos.find((a) => a.id === atendimentoId)
+    if (!at) return fail(404, 'Atendimento não encontrado.')
+
+    const saldo = new Map<number, number>()
+    for (const b of itens) {
+      if (b.servicoId != null) {
+        if (!servicoStore.get(b.servicoId)) return fail(404, 'Serviço não encontrado.')
+      } else if (b.produtoId != null) {
+        const p = produtoStore.get(b.produtoId)
+        if (!p) return fail(404, 'Produto não encontrado.')
+        const resta = (saldo.get(p.id) ?? p.quantidadeEstoque) - b.quantidade
+        if (resta < 0) return fail(400, `Estoque insuficiente para o produto '${p.nome}'.`)
+        saldo.set(p.id, resta)
+      } else if (!b.descricao) return fail(400, 'Descrição obrigatória para item avulso.')
+    }
+    for (const [id, quantidadeEstoque] of saldo) produtoStore.update(id, { quantidadeEstoque })
+
+    const now = new Date().toISOString()
+    const produtos: ItemProdutoResp[] = []
+    const servicos: ItemServicoResp[] = []
+    for (const b of itens) {
+      const comum = { uuid: crypto.randomUUID(), quantidade: b.quantidade, atendimentoId, createdAt: now, updatedAt: now }
+      if (b.servicoId != null) {
+        const s = servicoStore.get(b.servicoId)!
+        const precoUnitario = b.precoUnitario ?? s.valorHora ?? s.valorEmpreitada ?? 0
+        const subtotal = s.tipoCobranca === 'Empreitada' ? precoUnitario : b.quantidade * precoUnitario
+        servicos.push({ ...comum, id: nextItemServId++, servicoId: s.id, precoUnitario, subtotal })
+      } else {
+        const p = b.produtoId != null ? produtoStore.get(b.produtoId) : undefined
+        const precoUnitario = b.precoUnitario ?? p?.preco ?? 0
+        produtos.push({
+          ...comum, id: nextItemProdId++, produtoId: p?.id ?? null, descricao: b.descricao ?? p?.nome ?? null,
+          precoUnitario, subtotal: b.quantidade * precoUnitario, custo: b.custo ?? null,
+        })
+      }
+    }
+    itemProdutos.push(...produtos)
+    itemServicos.push(...servicos)
+    recalc(atendimentoId)
+    return HttpResponse.json(
+      ok({ valorTotal: at.valorTotal, custoTotal: at.custoTotal, produtos, servicos }, 'Itens adicionados com sucesso.'),
+      { status: 201 },
+    )
+  }),
+
   // ---- Itens de produto ----
   http.get('*/api/itemproduto', ({ request }) => {
     const atId = Number(new URL(request.url).searchParams.get('atendimentoId'))
@@ -172,34 +220,6 @@ export const atendimentoHandlers = [
       .filter((i) => i.atendimentoId === atId)
       .map((i) => ({ ...i, produtoNome: i.produtoId != null ? produtoStore.get(i.produtoId)?.nome ?? null : null }))
     return HttpResponse.json(ok(itens))
-  }),
-  http.post('*/api/itemproduto', async ({ request }) => {
-    const b = (await request.json()) as ItemProdutoInput
-    const at = atendimentos.find((a) => a.id === b.atendimentoId)
-    if (!at) return fail(404, 'Atendimento não encontrado.')
-    let preco = b.precoUnitario ?? undefined
-    const produtoId = b.produtoId ?? null
-    const descricao = b.descricao ?? null
-    if (produtoId != null) {
-      const p = produtoStore.get(produtoId)
-      if (!p) return fail(404, 'Produto não encontrado.')
-      if (preco == null) preco = p.preco
-      if (p.quantidadeEstoque < b.quantidade)
-        return fail(400, `Estoque insuficiente de ${p.nome} (disponível: ${p.quantidadeEstoque}).`)
-      produtoStore.update(produtoId, { quantidadeEstoque: p.quantidadeEstoque - b.quantidade })
-    } else {
-      if (!descricao) return fail(400, 'Item avulso exige descrição.')
-      if (preco == null) preco = 0
-    }
-    const now = new Date().toISOString()
-    const item: ItemProdutoResp = {
-      id: nextItemProdId++, uuid: crypto.randomUUID(), quantidade: b.quantidade,
-      precoUnitario: preco, subtotal: b.quantidade * preco, custo: b.custo ?? null,
-      descricao, atendimentoId: b.atendimentoId, produtoId, createdAt: now, updatedAt: now,
-    }
-    itemProdutos.push(item)
-    recalc(b.atendimentoId)
-    return HttpResponse.json(ok(item, 'Item de produto criado.'))
   }),
   http.delete('*/api/itemproduto/:id', ({ params }) => {
     const idx = itemProdutos.findIndex((i) => i.id === Number(params.id))
@@ -225,23 +245,6 @@ export const atendimentoHandlers = [
         return { ...i, servicoDescricao: s?.descricao ?? null, tipoCobranca: s?.tipoCobranca ?? null }
       })
     return HttpResponse.json(ok(itens))
-  }),
-  http.post('*/api/itemservico', async ({ request }) => {
-    const b = (await request.json()) as ItemServicoInput
-    const at = atendimentos.find((a) => a.id === b.atendimentoId)
-    if (!at) return fail(404, 'Atendimento não encontrado.')
-    const s = servicoStore.get(b.servicoId)
-    if (!s) return fail(404, 'Serviço não encontrado.')
-    const preco = b.precoUnitario ?? s.valorHora ?? s.valorEmpreitada ?? 0
-    const now = new Date().toISOString()
-    const item: ItemServicoResp = {
-      id: nextItemServId++, uuid: crypto.randomUUID(), quantidade: b.quantidade,
-      precoUnitario: preco, subtotal: b.quantidade * preco, atendimentoId: b.atendimentoId,
-      servicoId: b.servicoId, createdAt: now, updatedAt: now,
-    }
-    itemServicos.push(item)
-    recalc(b.atendimentoId)
-    return HttpResponse.json(ok(item, 'Item de serviço criado.'))
   }),
   http.delete('*/api/itemservico/:id', ({ params }) => {
     const idx = itemServicos.findIndex((i) => i.id === Number(params.id))

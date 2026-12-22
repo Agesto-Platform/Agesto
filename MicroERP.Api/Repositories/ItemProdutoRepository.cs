@@ -66,6 +66,15 @@ public sealed class ItemProdutoRepository : IItemProdutoRepository
         return custos.Sum();
     }
 
+    public async Task<(decimal Subtotal, decimal Custo)> SomarPorAtendimentoAsync(long atendimentoId, CancellationToken cancellationToken)
+    {
+        var itens = await _dbContext.ItemProdutos
+            .Where(i => i.AtendimentoId == atendimentoId && i.DeletedAt == null)
+            .Select(i => new { i.Subtotal, Custo = i.Custo ?? 0m })
+            .ToListAsync(cancellationToken);
+        return (itens.Sum(i => i.Subtotal), itens.Sum(i => i.Custo));
+    }
+
     public async Task AddAsync(ItemProduto itemProduto, CancellationToken cancellationToken)
     {
         await _dbContext.ItemProdutos.AddAsync(itemProduto, cancellationToken);

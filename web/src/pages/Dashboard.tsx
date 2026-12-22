@@ -22,7 +22,7 @@ import {
   type Column,
 } from '../components/ui'
 import { BarsChart } from '../components/BarsChart'
-import { useAgenda, useDashboard } from '../lib/queries'
+import { useDashboard, useProximoAtendimento } from '../lib/queries'
 import { useUltimosAtendimentos } from '../features/atendimentos/queries'
 import { StatusAtendimentoPill } from '../features/atendimentos/status'
 import { NovoAtendimentoAssistente } from '../features/atendimentos/NovoAtendimentoAssistente'
@@ -55,10 +55,9 @@ export function Dashboard() {
   const { data, isLoading, isError, error } = useDashboard(period)
   // PAG-01 fase 2: só os 6 últimos, já com cliente e resumo, sem baixar listas inteiras.
   const atend = useUltimosAtendimentos(6)
-  const agenda = useAgenda('mes')
+  const proximo = useProximoAtendimento().data
   const [verTabela, setVerTabela] = useState(false)
   const [assistenteAberto, setAssistenteAberto] = useState(false)
-  const [agora] = useState(() => Date.now())
 
   // avisa a abertura pós-login que os cards já estão na tela
   const pronto = !!data && !atend.isLoading
@@ -68,9 +67,6 @@ export function Dashboard() {
 
   const clienteNome = (a: Atendimento) => a.clienteNome ?? `Cliente #${a.clienteId}`
   const ultimos = atend.data?.itens ?? []
-  const proximo = (agenda.data ?? [])
-    .filter((a) => a.status === 'Pendente' && a.dataAgendada && new Date(a.dataAgendada).getTime() >= agora)
-    .sort((a, b) => a.dataAgendada!.localeCompare(b.dataAgendada!))[0]
 
   const head = (
     <PageHead
@@ -176,7 +172,7 @@ export function Dashboard() {
             {
               label: 'Próximo atendimento',
               value: proximo ? dataCurta(proximo.dataAgendada) : '—',
-              unit: proximo ? `${hora(proximo.dataAgendada!)} · ${proximo.clienteNome}` : 'nada agendado',
+              unit: proximo ? `${hora(proximo.dataAgendada)} · ${proximo.clienteNome}` : 'nada agendado',
             },
           ]}
         />

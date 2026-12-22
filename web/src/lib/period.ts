@@ -1,6 +1,10 @@
-import type { AgendaPeriod, Period } from '../layout/PeriodSwitch'
+import type { Period } from '../layout/PeriodSwitch'
 
-/** Converte o período da topbar numa janela [de, ate] em ISO (UTC). */
+/**
+ * Converte o período da topbar numa janela [de, ate] em ISO (UTC). Termina no fim de
+ * hoje, não em "agora": a URL fica igual o dia todo e o navegador reaproveita a
+ * liberação de CORS (OPTIONS), que ele guarda por URL.
+ */
 export function periodRange(
   period: Period,
   now = new Date(),
@@ -16,28 +20,7 @@ export function periodRange(
     de.setMonth(0, 1) // ano corrente, 1º de janeiro
   }
 
-  return { de: de.toISOString(), ate: now.toISOString() }
-}
-
-/**
- * Janela do período para a **agenda** — inclui o futuro (ao contrário do
- * range analítico, que termina em "agora"). Cobre o período inteiro.
- */
-export function agendaRange(
-  period: AgendaPeriod,
-  now = new Date(),
-): { de: string; ate: string } {
-  const de = new Date(now)
-  de.setHours(0, 0, 0, 0)
   const ate = new Date(now)
   ate.setHours(23, 59, 59, 999)
-
-  if (period === '7d') {
-    ate.setDate(ate.getDate() + 7)
-  } else {
-    de.setDate(1)
-    ate.setMonth(ate.getMonth() + 1, 0) // último dia do mês corrente
-  }
-
   return { de: de.toISOString(), ate: ate.toISOString() }
 }
