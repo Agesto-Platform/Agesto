@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
 using MicroERP.Api.Enums;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 
@@ -23,6 +24,7 @@ public sealed class AtendimentoController : ApiControllerBase
 
     [HttpGet]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Lista os atendimentos, por página.", typeof(PaginaResponse<AtendimentoResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] PaginacaoQuery paginacao, [FromQuery] AtendimentoFiltroQuery filtro, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -36,6 +38,7 @@ public sealed class AtendimentoController : ApiControllerBase
     // PAG-01: os números das abas da tela de Atendimentos, sem baixar a lista inteira.
     [HttpGet("contagem")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Quantidade de atendimentos por status.", typeof(AtendimentoContagemResponse))]
     public async Task<ActionResult<ApiResponse>> Contagem(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -48,6 +51,7 @@ public sealed class AtendimentoController : ApiControllerBase
     // historico=true: o atendimento sem agendamento entra no dia em que foi registrado
     // (a Agenda do web mostra o histórico desde a criação da empresa).
     [HttpGet("agenda")]
+    [Documentar("Agenda do período. O Agente vê só a própria.", typeof(IReadOnlyList<AgendaItemResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAgenda([FromQuery] DateTime? de, [FromQuery] DateTime? ate, [FromQuery] long? agenteId, [FromQuery] bool historico, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -81,6 +85,7 @@ public sealed class AtendimentoController : ApiControllerBase
     // O app avisa o agente com a agenda que já está no aparelho, sem este endpoint.
     [HttpGet("avisos")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Atendimentos pendentes de hoje e atrasados.", typeof(AvisosAgendaResponse))]
     public async Task<ActionResult<ApiResponse>> GetAvisos(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -92,6 +97,7 @@ public sealed class AtendimentoController : ApiControllerBase
 
     [HttpGet("{id:long}")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Um atendimento, com os itens.", typeof(AtendimentoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -110,6 +116,7 @@ public sealed class AtendimentoController : ApiControllerBase
 
     [HttpPost]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Cria um atendimento.", typeof(AtendimentoResponse), StatusCodes.Status404NotFound, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] AtendimentoCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var usuarioId))
@@ -133,6 +140,7 @@ public sealed class AtendimentoController : ApiControllerBase
 
     [HttpPut("{id:long}")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Atualiza um atendimento. Cancelar devolve os itens ao estoque.", typeof(AtendimentoResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] AtendimentoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -160,6 +168,7 @@ public sealed class AtendimentoController : ApiControllerBase
     // Cobrança mínima (TASKS L5): quando e como o cliente pagou o atendimento.
     [HttpPut("{id:long}/recebimento")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Registra ou desfaz o recebimento do atendimento.", typeof(AtendimentoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Recebimento(long id, [FromBody] AtendimentoRecebimentoRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -183,6 +192,7 @@ public sealed class AtendimentoController : ApiControllerBase
 
     [HttpDelete("{id:long}")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Exclui um atendimento.", StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

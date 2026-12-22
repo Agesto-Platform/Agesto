@@ -1,5 +1,6 @@
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Insights;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -24,6 +25,7 @@ public sealed class InsightsController : ApiControllerBase
 
     [HttpPost]
     [EnableRateLimiting(RateLimits.Insights)]
+    [Documentar("Gera com IA um relatório do período.", typeof(InsightsResponse), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ApiResponse>> Gerar([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ public sealed class ItemProdutoController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Produtos usados em um atendimento.", typeof(IReadOnlyList<ItemProdutoResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] long atendimentoId, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -30,6 +32,7 @@ public sealed class ItemProdutoController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um produto do atendimento.", typeof(ItemProdutoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -47,6 +50,7 @@ public sealed class ItemProdutoController : ApiControllerBase
     }
 
     [HttpPost]
+    [Documentar("Adiciona um produto ao atendimento.", typeof(ItemProdutoResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] ItemProdutoCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -81,6 +85,7 @@ public sealed class ItemProdutoController : ApiControllerBase
     }
 
     [HttpPut("{id:long}")]
+    [Documentar("Atualiza um produto do atendimento.", typeof(ItemProdutoResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] ItemProdutoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -110,6 +115,7 @@ public sealed class ItemProdutoController : ApiControllerBase
     }
 
     [HttpDelete("{id:long}")]
+    [Documentar("Remove um produto do atendimento.", StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Interfaces;
 
 namespace MicroERP.Api.Controllers;
@@ -20,6 +21,7 @@ public sealed class ConfiguracaoController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Parametrização da empresa.", typeof(ConfiguracaoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Get(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -42,6 +44,7 @@ public sealed class ConfiguracaoController : ApiControllerBase
     }
 
     [HttpPut]
+    [Documentar("Atualiza a parametrização da empresa.", typeof(ConfiguracaoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Update([FromBody] ConfiguracaoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

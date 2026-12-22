@@ -99,6 +99,10 @@ O endpoint aceita 5 tentativas por hora por IP; o login, 10 a cada 5 minutos por
 - Sem disco persistente: tudo que for gravado no sistema de arquivos se perde a cada deploy ou reinício.
 - Saída por SMTP (portas 25, 465, 587) bloqueada: envio de e-mail precisa de uma API HTTP.
 
+### API documentation (KAN-46)
+
+`https://agesto-api.onrender.com/swagger` shows the API documentation. It is public and read-only in production ("Try it out" works only in Development), and the superadmin routes (`api/admin`) are left out. A new route needs `[Documentar("what it does", typeof(what comes in data))]` in the controller; a test fails without it.
+
 ## 4. Web na Cloudflare Pages
 
 Conecte o repositório e configure:

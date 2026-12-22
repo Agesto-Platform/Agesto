@@ -1,5 +1,6 @@
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Insights;
 using MicroERP.Api.Services.Interfaces;
@@ -29,6 +30,7 @@ public sealed class AgenteController : ApiControllerBase
 
     // Quantas perguntas a empresa ainda tem hoje (o painel mostra ao abrir).
     [HttpGet("uso")]
+    [Documentar("Perguntas que a empresa ainda pode fazer ao Agente hoje.", typeof(UsoIaResponse))]
     public async Task<ActionResult<ApiResponse>> Uso(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -40,6 +42,7 @@ public sealed class AgenteController : ApiControllerBase
 
     [HttpPost("perguntar")]
     [EnableRateLimiting(RateLimits.Agente)]
+    [Documentar("Faz uma pergunta ao Agente (IA). Ele pode propor mudanças; nada é gravado aqui.", typeof(AgenteRespostaResponse), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ApiResponse>> Perguntar([FromBody] AgentePerguntaRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

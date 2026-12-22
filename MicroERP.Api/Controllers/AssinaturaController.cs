@@ -1,5 +1,6 @@
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +22,7 @@ public sealed class AssinaturaController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Assinatura da empresa: situação, vencimento, licenças e valor.", typeof(AssinaturaResponse))]
     public async Task<ActionResult<ApiResponse>> Obter(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
