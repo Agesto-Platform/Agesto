@@ -1,5 +1,6 @@
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services;
 using MicroERP.Api.Services.Interfaces;
@@ -24,6 +25,7 @@ public sealed class SuporteController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Chamados de suporte da empresa.", typeof(IReadOnlyList<TicketResponse>))]
     public async Task<ActionResult<ApiResponse>> Listar(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -34,6 +36,7 @@ public sealed class SuporteController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um chamado, com as respostas.", typeof(TicketResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Obter(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -55,6 +58,7 @@ public sealed class SuporteController : ApiControllerBase
     [HttpPost]
     [RequestSizeLimit(LimiteRequisicao)]
     [RequestFormLimits(MultipartBodyLengthLimit = LimiteRequisicao)]
+    [Documentar("Abre um chamado, com até 3 anexos de 5 MB (imagem ou PDF).", typeof(TicketResponse), StatusCodes.Status404NotFound, StatusCodes.Status413PayloadTooLarge, StatusCodes.Status429TooManyRequests, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Criar(
         [FromForm] TicketCriarRequest request, [FromForm] List<IFormFile>? anexos, CancellationToken cancellationToken)
     {

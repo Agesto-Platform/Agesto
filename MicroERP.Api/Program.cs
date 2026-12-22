@@ -58,8 +58,7 @@ builder.Services.AddControllers(options =>
         options.JsonSerializerOptions.Converters.Add(new DataUtcJsonConverter());
     });
 
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddDocumentacaoDaApi();
 
 // PERF-01: teto no pool de conexões, abaixo do limite do pooler do Supabase.
 // Database__MaxPoolSize muda o teto; "Maximum Pool Size" na connection string vence.
@@ -346,29 +345,24 @@ app.UseRespostasDeErro();
 
 app.UseForwardedHeaders();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-else
-{
+if (!app.Environment.IsDevelopment())
     app.UseHsts();
-}
 
-// A API só devolve JSON: nada dela deve ser interpretado como HTML nem embutido.
+// A API só devolve JSON: nada dela deve ser interpretado como HTML nem embutido. A
+// exceção é a tela da documentação (/swagger), que carrega só arquivos da própria API.
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "DENY";
     headers["Referrer-Policy"] = "no-referrer";
-    headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    headers["Content-Security-Policy"] = DocumentacaoDaApi.CspDe(context.Request.Path);
     await next();
 });
 
 app.UseCompressaoDeRespostas();
 app.UseHttpsRedirection();
+app.UseDocumentacaoDaApi();
 app.UseCors("Web");
 app.UseAuthentication();
 app.UseRateLimiter();

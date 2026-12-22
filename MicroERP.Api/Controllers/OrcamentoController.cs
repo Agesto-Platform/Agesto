@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ public sealed class OrcamentoController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Lista os orçamentos, por página.", typeof(PaginaResponse<OrcamentoResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] PaginacaoQuery paginacao, [FromQuery] OrcamentoFiltroQuery filtro, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -32,6 +34,7 @@ public sealed class OrcamentoController : ApiControllerBase
 
     // PAG-01: card de funil da tela de Orçamentos (quantidade e valor por status).
     [HttpGet("resumo")]
+    [Documentar("Quantidade e valor dos orçamentos por status.", typeof(IReadOnlyList<OrcamentoResumoResponse>))]
     public async Task<ActionResult<ApiResponse>> Resumo(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -42,6 +45,7 @@ public sealed class OrcamentoController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um orçamento, com os itens.", typeof(OrcamentoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -59,6 +63,7 @@ public sealed class OrcamentoController : ApiControllerBase
     }
 
     [HttpPost]
+    [Documentar("Cria um orçamento.", typeof(OrcamentoResponse), StatusCodes.Status404NotFound, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] OrcamentoCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var usuarioId))
@@ -85,6 +90,7 @@ public sealed class OrcamentoController : ApiControllerBase
     }
 
     [HttpPut("{id:long}")]
+    [Documentar("Muda o status de um orçamento.", typeof(OrcamentoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] OrcamentoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -102,6 +108,7 @@ public sealed class OrcamentoController : ApiControllerBase
     }
 
     [HttpDelete("{id:long}")]
+    [Documentar("Exclui um orçamento.", StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -119,6 +126,7 @@ public sealed class OrcamentoController : ApiControllerBase
     }
 
     [HttpPost("{id:long}/converter")]
+    [Documentar("Converte o orçamento em atendimento.", typeof(AtendimentoResponse), StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Converter(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var usuarioId))

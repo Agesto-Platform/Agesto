@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 
@@ -31,6 +32,7 @@ public sealed class AuthController : ApiControllerBase
     // mesma, exista o email ou não, para a rota não servir para descobrir quem tem conta.
     [HttpPost("esqueci-senha")]
     [EnableRateLimiting(RateLimits.Login)]
+    [Documentar("Envia por email o link para criar uma senha nova. A resposta é a mesma se o email não existir.")]
     public async Task<ActionResult<ApiResponse>> EsqueciSenha([FromBody] EsqueciSenhaRequest request, CancellationToken cancellationToken)
     {
         await _redefinicaoSenha.SolicitarAsync(request, cancellationToken);
@@ -43,6 +45,7 @@ public sealed class AuthController : ApiControllerBase
 
     [HttpPost("redefinir-senha")]
     [EnableRateLimiting(RateLimits.Login)]
+    [Documentar("Cria a senha pelo link recebido por email.", typeof(RedefinirSenhaResponse))]
     public async Task<ActionResult<ApiResponse>> RedefinirSenha([FromBody] RedefinirSenhaRequest request, CancellationToken cancellationToken)
     {
         try
@@ -66,6 +69,7 @@ public sealed class AuthController : ApiControllerBase
     // no header X-Registration-Key. Sem a chave configurada, a rota não existe.
     [HttpPost("register")]
     [EnableRateLimiting(RateLimits.Register)]
+    [Documentar("Cadastra uma empresa e o Dono. Fechado: exige a chave de cadastro.", StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register(
         [FromBody] AuthRegisterRequest request,
         [FromHeader(Name = "X-Registration-Key")] string? registrationKey,
@@ -108,6 +112,7 @@ public sealed class AuthController : ApiControllerBase
 
     [HttpPost("login")]
     [EnableRateLimiting(RateLimits.Login)]
+    [Documentar("Entra com email e senha e devolve o token.", typeof(AuthResponse), StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status423Locked)]
     public async Task<ActionResult<AuthResponse>> Login([FromBody] AuthLoginRequest request, CancellationToken cancellationToken)
     {
         AuthResponse? response;
@@ -155,6 +160,7 @@ public sealed class AuthController : ApiControllerBase
     // Com token válido, a versão de sessão sobe e todos os tokens do usuário deixam de
     // valer, em todos os aparelhos. Sem token (ou já expirado), só apaga o cookie.
     [HttpPost("sair")]
+    [Documentar("Encerra as sessões do usuário em todos os aparelhos.")]
     public async Task<ActionResult<ApiResponse>> Sair(CancellationToken cancellationToken)
     {
         if (TryGetUsuarioId(out var usuarioId))
@@ -168,6 +174,7 @@ public sealed class AuthController : ApiControllerBase
     [HttpPost("trocar-senha")]
     [Authorize]
     [EnableRateLimiting(RateLimits.Login)]
+    [Documentar("Troca a própria senha. As outras sessões caem; use o token novo.", typeof(AuthResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> TrocarSenha([FromBody] TrocarSenhaRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetUsuarioId(out var usuarioId))
@@ -198,6 +205,7 @@ public sealed class AuthController : ApiControllerBase
     // primeiro acesso e quando a versão muda (B6).
     [HttpPost("aceitar-termos")]
     [Authorize]
+    [Documentar("Aceita a versão vigente dos termos de uso e da política de privacidade.", StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> AceitarTermos([FromBody] AceitarTermosRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetUsuarioId(out var usuarioId))

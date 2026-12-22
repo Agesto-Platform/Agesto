@@ -1,5 +1,6 @@
 ﻿using MicroERP.Api.DTOs;
 using MicroERP.Api.Enums;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +23,7 @@ public sealed class SyncController : ApiControllerBase
     }
 
     [HttpGet("carga")]
+    [Documentar("Baixa os dados para o app. Com ultimaSincronizacao, só o que mudou.", typeof(SyncCargaResponse))]
     public async Task<ActionResult<ApiResponse>> Carga([FromQuery] DateTime? ultimaSincronizacao, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -46,6 +48,7 @@ public sealed class SyncController : ApiControllerBase
 
     [HttpPost("descarga")]
     [RequestSizeLimit(1024 * 1024)]
+    [Documentar("Envia o que o app gravou offline. O resultado vem por item.", typeof(SyncDescargaResponse), StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<ApiResponse>> Descarga([FromBody] SyncDescargaRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var usuarioId))

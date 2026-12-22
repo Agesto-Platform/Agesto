@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ public sealed class ItemServicoController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Serviços feitos em um atendimento.", typeof(IReadOnlyList<ItemServicoResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] long atendimentoId, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -30,6 +32,7 @@ public sealed class ItemServicoController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um serviço do atendimento.", typeof(ItemServicoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -47,6 +50,7 @@ public sealed class ItemServicoController : ApiControllerBase
     }
 
     [HttpPost]
+    [Documentar("Adiciona um serviço ao atendimento.", typeof(ItemServicoResponse), StatusCodes.Status404NotFound, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] ItemServicoCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -69,6 +73,7 @@ public sealed class ItemServicoController : ApiControllerBase
     }
 
     [HttpPut("{id:long}")]
+    [Documentar("Atualiza um serviço do atendimento.", typeof(ItemServicoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] ItemServicoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -86,6 +91,7 @@ public sealed class ItemServicoController : ApiControllerBase
     }
 
     [HttpDelete("{id:long}")]
+    [Documentar("Remove um serviço do atendimento.", StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
