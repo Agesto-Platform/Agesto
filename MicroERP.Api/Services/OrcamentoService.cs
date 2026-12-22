@@ -14,21 +14,18 @@ public sealed class OrcamentoService : IOrcamentoService
     private readonly IOrcamentoRepository _orcamentoRepository;
     private readonly IClienteRepository _clienteRepository;
     private readonly IAtendimentoService _atendimentoService;
-    private readonly IItemProdutoService _itemProdutoService;
-    private readonly IItemServicoService _itemServicoService;
+    private readonly IItensAtendimentoService _itensAtendimentoService;
 
     public OrcamentoService(
         IOrcamentoRepository orcamentoRepository,
         IClienteRepository clienteRepository,
         IAtendimentoService atendimentoService,
-        IItemProdutoService itemProdutoService,
-        IItemServicoService itemServicoService)
+        IItensAtendimentoService itensAtendimentoService)
     {
         _orcamentoRepository = orcamentoRepository;
         _clienteRepository = clienteRepository;
         _atendimentoService = atendimentoService;
-        _itemProdutoService = itemProdutoService;
-        _itemServicoService = itemServicoService;
+        _itensAtendimentoService = itensAtendimentoService;
     }
 
     public async Task<PaginaResponse<OrcamentoResponse>> GetPaginaAsync(long empresaId, PaginacaoQuery paginacao, OrcamentoFiltroQuery? filtro, CancellationToken cancellationToken)
@@ -179,7 +176,7 @@ public sealed class OrcamentoService : IOrcamentoService
             throw new ArgumentException("Orçamento já foi convertido.");
 
         // Transacional: se qualquer item falhar (ex: estoque), desfaz tudo. Estoque so
-        // baixa aqui, na conversao (DEC-16), reaproveitando os item-services.
+        // baixa aqui, na conversao (DEC-16), com todos os itens gravados de uma vez.
         await using var tx = await _orcamentoRepository.BeginTransactionAsync(cancellationToken);
         try
         {
@@ -193,31 +190,17 @@ public sealed class OrcamentoService : IOrcamentoService
                 new AtendimentoCreateRequest { ClienteId = orcamento.ClienteId, Status = StatusAtendimento.Pendente },
                 cancellationToken);
 
-            foreach (var item in orcamento.Itens)
-            {
-                if (item.ServicoId.HasValue)
+            await _itensAtendimentoService.AdicionarAsync(empresaId, atendimento.Id,
+                orcamento.Itens.Select(item => new ItemAtendimentoRequest
                 {
-                    await _itemServicoService.CreateAsync(empresaId, new ItemServicoCreateRequest
-                    {
-                        AtendimentoId = atendimento.Id,
-                        ServicoId = item.ServicoId.Value,
-                        PrecoUnitario = item.PrecoUnitario,
-                        Quantidade = item.Quantidade
-                    }, cancellationToken);
-                }
-                else
-                {
-                    await _itemProdutoService.CreateAsync(empresaId, new ItemProdutoCreateRequest
-                    {
-                        AtendimentoId = atendimento.Id,
-                        ProdutoId = item.ProdutoId,
-                        Descricao = item.Descricao,
-                        PrecoUnitario = item.PrecoUnitario,
-                        Custo = item.Custo,
-                        Quantidade = item.Quantidade
-                    }, cancellationToken);
-                }
-            }
+                    // Linha com os dois (dado antigo) segue como serviço.
+                    ProdutoId = item.ServicoId.HasValue ? null : item.ProdutoId,
+                    ServicoId = item.ServicoId,
+                    Descricao = item.Descricao,
+                    PrecoUnitario = item.PrecoUnitario,
+                    Custo = item.Custo,
+                    Quantidade = item.Quantidade
+                }).ToList(), cancellationToken);
 
             orcamento.AtendimentoConvertidoId = atendimento.Id;
             orcamento.UpdatedAt = DateTime.UtcNow;
@@ -225,7 +208,7 @@ public sealed class OrcamentoService : IOrcamentoService
 
             await tx.CommitAsync(cancellationToken);
 
-            // Retorna o atendimento ja com os totais recalculados pelos item-services.
+            // Retorna o atendimento ja com os totais recalculados.
             return await _atendimentoService.GetByIdAsync(empresaId, atendimento.Id, cancellationToken);
         }
         catch

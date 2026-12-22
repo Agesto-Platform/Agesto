@@ -255,7 +255,7 @@ public sealed class MetricasRepository : IMetricasRepository
 
         // "Ultima venda" e intencionalmente all-time (sem filtro de periodo): serve
         // para decidir "produto parado" comparando a ultima saida com o corte de N dias
-        // relativo a 'ate', independentemente da janela de analise.
+        // relativo a 'ate' (ou a agora, se 'ate' ainda nao chegou), independentemente da janela de analise.
         var ultimaVendaPorProduto = await (
             from ip in _dbContext.ItemProdutos.AsNoTracking()
             join a in _dbContext.Atendimentos on ip.AtendimentoId equals a.Id
@@ -267,8 +267,12 @@ public sealed class MetricasRepository : IMetricasRepository
             select new { ProdutoId = g.Key, UltimaVenda = g.Max(d => d) })
             .ToListAsync(cancellationToken);
 
-        var diasNoPeriodo = Math.Max(1, (ate.Date - de.Date).Days + 1);
-        var limiteParado = ate.AddDays(-DiasSemVendaParado);
+        // Dias pela duração, não pela data em UTC: 23:59 em Brasília já é o dia seguinte
+        // em UTC e contaria um dia a mais, diluindo o consumo diário.
+        var diasNoPeriodo = Math.Max(1, (int)Math.Ceiling((ate - de).TotalDays));
+        // O painel pede até o fim do dia: os 30 dias sem venda contam de agora, não do futuro.
+        var agora = DateTime.UtcNow;
+        var limiteParado = (ate < agora ? ate : agora).AddDays(-DiasSemVendaParado);
 
         var giro = produtos
             .Select(p => new ProdutoGiroItem

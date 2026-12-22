@@ -213,6 +213,9 @@ export interface MetricasEstoque {
   rupturaIminente: RupturaIminenteItem[]
 }
 
+/** Partes do dashboard que a tela pode pedir (?blocos=). */
+export type BlocoDashboard = 'rentabilidade' | 'vendas' | 'servicos' | 'estoque'
+
 export interface DashboardResponse {
   de: string
   ate: string
@@ -488,13 +491,22 @@ export interface ItemProdutoResp {
   updatedAt: string
 }
 
-export interface ItemProdutoInput {
-  atendimentoId: number
+/** Item de POST /api/atendimento/{id}/itens: produto, serviço ou avulso (só descrição). */
+export interface ItemAtendimentoInput {
   produtoId?: number | null
+  servicoId?: number | null
   descricao?: string | null
+  /** Sem ele, vale o preço do catálogo. */
   precoUnitario?: number | null
   custo?: number | null
   quantidade: number
+}
+
+export interface ItensAtendimentoResp {
+  valorTotal: number
+  custoTotal: number
+  produtos: ItemProdutoResp[]
+  servicos: ItemServicoResp[]
 }
 
 export interface ItemServicoResp {
@@ -512,11 +524,11 @@ export interface ItemServicoResp {
   updatedAt: string
 }
 
-export interface ItemServicoInput {
-  atendimentoId: number
-  servicoId: number
-  precoUnitario?: number | null
-  quantidade: number
+/** GET /api/atendimento/proximo (null quando não há nada agendado). */
+export interface ProximoAtendimento {
+  id: number
+  dataAgendada: string
+  clienteNome: string
 }
 
 /** Item de agenda enriquecido (GET /api/atendimento/agenda). */

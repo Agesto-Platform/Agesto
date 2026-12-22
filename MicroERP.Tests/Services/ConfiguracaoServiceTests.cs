@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using MicroERP.Api.Data;
 using MicroERP.Api.DTOs;
 using MicroERP.Api.Enums;
@@ -65,6 +66,44 @@ public sealed class ConfiguracaoServiceTests
         Assert.NotNull(result);
         Assert.Equal("Clima Bom", result!.EmpresaNome);
         Assert.Equal("12.345.678/0001-90", result.EmpresaDocumento);
+    }
+
+    // A leitura fica em memória, separada por empresa, e sai de lá ao salvar.
+    [Fact]
+    public async Task Cache_GuardaPorEmpresa_ELimpaAoSalvar()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        await using (var db = new AppDbContext(options))
+        {
+            db.Empresas.AddRange(new Empresa { Id = 1, Nome = "Uma" }, new Empresa { Id = 2, Nome = "Outra" });
+            db.Configuracoes.AddRange(new Configuracao { Id = 1, EmpresaId = 1 }, new Configuracao { Id = 2, EmpresaId = 2, ControlaEstoque = false });
+            await db.SaveChangesAsync();
+        }
+
+        async Task<bool> ControlaAsync(long empresaId)
+        {
+            await using var db = new AppDbContext(options); // um contexto por requisição, o mesmo cache
+            return (await new ConfiguracaoRepository(db, cache).GetByEmpresaAsync(empresaId, false, CancellationToken.None))!.ControlaEstoque;
+        }
+
+        Assert.True(await ControlaAsync(1));
+        Assert.False(await ControlaAsync(2));
+
+        // Mudança direto no banco, sem passar pelo serviço: a leitura seguinte vem da memória.
+        await using (var porFora = new AppDbContext(options))
+        {
+            (await porFora.Configuracoes.SingleAsync(c => c.EmpresaId == 2)).ControlaEstoque = true;
+            await porFora.SaveChangesAsync();
+        }
+        Assert.False(await ControlaAsync(2));
+
+        await using (var db = new AppDbContext(options))
+        {
+            await new ConfiguracaoService(new ConfiguracaoRepository(db, cache)).UpdateAsync(1,
+                new ConfiguracaoUpdateRequest { TipoOperacao = TipoOperacao.Hibrido, ControlaEstoque = false }, CancellationToken.None);
+        }
+        Assert.False(await ControlaAsync(1));
     }
 
     [Fact]

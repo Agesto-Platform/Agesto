@@ -57,16 +57,14 @@ public sealed class ItemProdutoService : IItemProdutoService
         var atendimento = await _atendimentoRepository.GetByIdAsync(empresaId, request.AtendimentoId, true, cancellationToken);
         if (atendimento is null) throw new NotFoundException("Atendimento não encontrado.");
 
-        decimal precoUnitario;
-        string? descricao;
-        string? produtoNome = null;
+        Produto? produto = null;
         var baixouEstoque = false;
 
         if (request.ProdutoId.HasValue)
         {
-            // Item de catalogo: baixa estoque; catalogo sugere o valor (editavel).
+            // Item de catalogo: baixa estoque.
             // Atendimento cancelado nao consome estoque (E2E-04).
-            var produto = await _produtoRepository.GetByIdAsync(empresaId, request.ProdutoId.Value, true, cancellationToken);
+            produto = await _produtoRepository.GetByIdAsync(empresaId, request.ProdutoId.Value, true, cancellationToken);
             if (produto is null) throw new NotFoundException("Produto não encontrado.");
 
             if (atendimento.Status != StatusAtendimento.Cancelado && await ControlaEstoqueAsync(empresaId, cancellationToken))
@@ -80,35 +78,10 @@ public sealed class ItemProdutoService : IItemProdutoService
                 produto.UpdatedAt = DateTime.UtcNow;
                 baixouEstoque = true;
             }
-
-            precoUnitario = request.PrecoUnitario ?? produto.Preco;
-            descricao = string.IsNullOrWhiteSpace(request.Descricao) ? produto.Nome : request.Descricao;
-            produtoNome = produto.Nome;
-        }
-        else
-        {
-            // Item avulso (ex: material comprado na loja): nao baixa estoque, exige descricao.
-            if (string.IsNullOrWhiteSpace(request.Descricao))
-                throw new ArgumentException("Descrição obrigatória para item avulso.");
-
-            precoUnitario = request.PrecoUnitario ?? 0m;
-            descricao = request.Descricao;
         }
 
-        var item = new ItemProduto
-        {
-            Uuid = Guid.NewGuid(),
-            AtendimentoId = request.AtendimentoId,
-            ProdutoId = request.ProdutoId,
-            EstoqueBaixado = baixouEstoque,
-            Descricao = descricao,
-            Custo = request.Custo,
-            Quantidade = request.Quantidade,
-            PrecoUnitario = precoUnitario,
-            Subtotal = request.Quantidade * precoUnitario,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
+        var item = NovoItem(request.AtendimentoId, produto, request.Descricao, request.PrecoUnitario, request.Custo, request.Quantidade);
+        item.EstoqueBaixado = baixouEstoque;
 
         await _itemProdutoRepository.AddAsync(item, cancellationToken);
         await _itemProdutoRepository.SaveChangesAsync(cancellationToken);
@@ -116,7 +89,29 @@ public sealed class ItemProdutoService : IItemProdutoService
         await RecalculateTotalAsync(atendimento, cancellationToken);
         await trava.ConfirmarAsync(cancellationToken);
 
-        return MapResponse(item, produtoNome);
+        return MapResponse(item, produto?.Nome);
+    }
+
+    // produto nulo = item avulso (ex: material comprado na loja), que exige descricao.
+    // Com produto, o catalogo sugere valor e descricao (editaveis, DEC-23). Quem chama baixa o estoque.
+    internal static ItemProduto NovoItem(long atendimentoId, Produto? produto, string? descricao, decimal? precoUnitario, decimal? custo, int quantidade)
+    {
+        if (string.IsNullOrWhiteSpace(descricao))
+            descricao = produto?.Nome ?? throw new ArgumentException("Descrição obrigatória para item avulso.");
+        var preco = precoUnitario ?? produto?.Preco ?? 0m;
+        return new ItemProduto
+        {
+            Uuid = Guid.NewGuid(),
+            AtendimentoId = atendimentoId,
+            ProdutoId = produto?.Id,
+            Descricao = descricao,
+            Custo = custo,
+            Quantidade = quantidade,
+            PrecoUnitario = preco,
+            Subtotal = quantidade * preco,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
     }
 
     public async Task<ItemProdutoResponse> UpdateAsync(long empresaId, long id, ItemProdutoUpdateRequest request, CancellationToken cancellationToken)
@@ -222,7 +217,7 @@ public sealed class ItemProdutoService : IItemProdutoService
     // produtoNome: o já carregado pela operação; senão o que veio junto na consulta do item.
     private static ItemProdutoResponse MapResponse(ItemProduto item) => MapResponse(item, item.Produto?.Nome);
 
-    private static ItemProdutoResponse MapResponse(ItemProduto item, string? produtoNome)
+    internal static ItemProdutoResponse MapResponse(ItemProduto item, string? produtoNome)
     {
         return new ItemProdutoResponse
         {

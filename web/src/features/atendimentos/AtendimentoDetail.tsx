@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react'
 import {
   useItemProdutos,
   useItemServicos,
-  useAddItemProduto,
-  useAddItemServico,
+  useAddItens,
   useRemoveItemProduto,
   useRemoveItemServico,
 } from './queries'
@@ -23,7 +22,7 @@ import { dataCurta, hora } from '../../lib/format'
 import { useConfiguracao } from '../parametrizacao/queries'
 import { useServicoSugeridos, useUpdateServicoSugeridos } from '../servicos/sugeridosQueries'
 import { ProdutoField, ServicoField } from '../../components/CamposDeEscolha'
-import type { Atendimento, Produto, Servico, StatusAtendimento, Usuario } from '../../types/api'
+import type { Atendimento, ItemAtendimentoInput, Produto, Servico, StatusAtendimento, Usuario } from '../../types/api'
 
 type Tipo = 'produto' | 'servico' | 'avulso'
 
@@ -62,8 +61,7 @@ export function AtendimentoDetail({
   const at = atendimento
   const prods = useItemProdutos(at.id)
   const servs = useItemServicos(at.id)
-  const addProd = useAddItemProduto(at.id)
-  const addServ = useAddItemServico(at.id)
+  const addItens = useAddItens(at.id)
   const rmProd = useRemoveItemProduto(at.id)
   const rmServ = useRemoveItemServico(at.id)
   const toast = useToast()
@@ -139,27 +137,14 @@ export function AtendimentoDetail({
   function addItem() {
     setDraftError(null)
     if (!qtd || qtd < 1) return setDraftError('Quantidade inválida.')
-    const onError = (e: unknown) =>
-      setDraftError(e instanceof ApiError ? e.message : 'Não foi possível adicionar.')
-
     if (tipo === 'servico') {
       if (!servicoSel) return setDraftError('Escolha um serviço.')
       // Empreitada não multiplica pela quantidade (DEC-04): cada unidade vira uma linha.
       const empreitada = servicoSel.tipoCobranca === 'Empreitada'
       if (empreitada && qtd > 20) return setDraftError('Na empreitada, adicione até 20 unidades por vez.')
       const linhas = empreitada ? qtd : 1
-      const body = { atendimentoId: at.id, servicoId: servicoSel.id, precoUnitario: preco ?? null, quantidade: empreitada ? 1 : qtd }
-      // Uma de cada vez: cada inclusão recalcula o total do atendimento no servidor.
-      void (async () => {
-        try {
-          for (let i = 0; i < linhas; i++) await addServ.mutateAsync(body)
-          toast.success(linhas > 1 ? `${linhas} itens adicionados.` : 'Item adicionado.')
-          resetDraft()
-        } catch (e) {
-          onError(e)
-        }
-      })()
-      return
+      const item = { servicoId: servicoSel.id, precoUnitario: preco ?? null, quantidade: empreitada ? 1 : qtd }
+      return enviar(Array.from({ length: linhas }, () => item))
     }
 
     if (preco === undefined || preco < 0) return setDraftError('Preço inválido.')
@@ -172,25 +157,33 @@ export function AtendimentoDetail({
       if (!descricao.trim()) return setDraftError('Descreva o item avulso.')
       desc = descricao.trim()
     }
-    addProd.mutate(
-      { atendimentoId: at.id, produtoId, descricao: desc, precoUnitario: preco, custo: custo ?? null, quantidade: qtd },
-      { onSuccess: () => { toast.success('Item adicionado.'); resetDraft() }, onError },
-    )
+    enviar([{ produtoId, descricao: desc, precoUnitario: preco, custo: custo ?? null, quantidade: qtd }])
   }
 
+  function enviar(itens: ItemAtendimentoInput[]) {
+    addItens.mutate(itens, {
+      onSuccess: () => {
+        toast.success(itens.length > 1 ? `${itens.length} itens adicionados.` : 'Item adicionado.')
+        resetDraft()
+      },
+      onError: (e) => setDraftError(e instanceof ApiError ? e.message : 'Não foi possível adicionar.'),
+    })
+  }
+
+  // Um envio com a lista inteira: ou entram todos, ou nenhum (falta de estoque, por exemplo).
   function addSugeridos() {
-    const list = sugeridos.data ?? []
-    for (const s of list) {
-      addProd.mutate({
-        atendimentoId: at.id,
-        produtoId: s.produtoId,
-        descricao: null,
-        precoUnitario: s.produtoPreco ?? 0,
-        custo: null,
-        quantidade: s.quantidadePadrao,
-      })
-    }
-    if (list.length > 0) toast.success(`${list.length} material(is) adicionado(s).`)
+    const itens = (sugeridos.data ?? []).map((s) => ({
+      produtoId: s.produtoId,
+      precoUnitario: s.produtoPreco ?? null,
+      quantidade: s.quantidadePadrao,
+    }))
+    if (itens.length === 0) return
+    setDraftError(null)
+    addItens.mutate(itens, {
+      onSuccess: () => toast.success(`${itens.length} material(is) adicionado(s).`),
+      onError: (e) =>
+        setDraftError(`Nenhum material foi adicionado. ${e instanceof ApiError ? e.message : 'Tente de novo.'}`),
+    })
   }
 
   function salvarComoSugeridos() {
@@ -318,7 +311,7 @@ export function AtendimentoDetail({
               {sugeridos.data!.map((s) => `${s.produtoNome} ×${s.quantidadePadrao}`).join(' · ')}
             </span>
             <div>
-              <Button size="sm" icon="plus" onClick={addSugeridos} disabled={addProd.isPending}>
+              <Button size="sm" icon="plus" onClick={addSugeridos} disabled={addItens.isPending}>
                 Adicionar sugeridos
               </Button>
             </div>
@@ -340,7 +333,7 @@ export function AtendimentoDetail({
           </span>
         )}
         <div>
-          <Button icon="plus" onClick={addItem} disabled={addProd.isPending || addServ.isPending}>
+          <Button icon="plus" onClick={addItem} disabled={addItens.isPending}>
             Adicionar item
           </Button>
         </div>

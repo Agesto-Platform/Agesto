@@ -8,9 +8,6 @@ const OPTIONS: { value: Period; label: string }[] = [
   { value: 'ano', label: 'Ano' },
 ]
 
-/** Período da agenda: até dois meses (a API limita a 62 dias, PAG-02). */
-export type AgendaPeriod = Exclude<Period, 'ano'>
-
 /**
  * Seletor de período (7 dias / Mês / Ano). O estado vive no AppShell e vale para as telas
  * de análise; a Agenda navega mês a mês, sem ele.

@@ -182,7 +182,7 @@ export function ServicosPage() {
   const revisar = useMarcarRevisado()
   const toast = useToast()
   // atendimentos e receita de cada serviço no mês corrente
-  const dash = useDashboard('mes')
+  const dash = useDashboard('mes', ['servicos'])
 
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [busca, setBusca] = useState('')

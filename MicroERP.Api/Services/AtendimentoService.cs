@@ -141,6 +141,9 @@ public sealed class AtendimentoService : IAtendimentoService
         };
     }
 
+    public Task<ProximoAtendimentoResponse?> GetProximoAsync(long empresaId, CancellationToken cancellationToken) =>
+        _atendimentoRepository.GetProximoAsync(empresaId, _relogio.GetUtcNow().UtcDateTime, cancellationToken);
+
     public async Task<IReadOnlyList<AgendaItemResponse>> GetAgendaAsync(long empresaId, DateTime? de, DateTime? ate, long? agenteId, bool historico, CancellationToken cancellationToken)
     {
         var (inicio, fim) = ResolvePeriodo(de, ate);

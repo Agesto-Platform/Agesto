@@ -49,23 +49,7 @@ public sealed class ItemServicoService : IItemServicoService
         var servico = await _servicoRepository.GetByIdAsync(empresaId, request.ServicoId, false, cancellationToken);
         if (servico is null) throw new NotFoundException("Serviço não encontrado.");
 
-        // Valor editavel (DEC-23): o catalogo sugere o valor; o prestador pode sobrescrever.
-        var precoUnitario = request.PrecoUnitario ?? DefaultValorCatalogo(servico);
-        var item = new ItemServico
-        {
-            Uuid = Guid.NewGuid(),
-            AtendimentoId = request.AtendimentoId,
-            ServicoId = request.ServicoId,
-            Quantidade = request.Quantidade,
-            PrecoUnitario = precoUnitario,
-            TipoCobranca = servico.TipoCobranca,
-            // Empreitada nao multiplica por quantidade (DEC-04).
-            Subtotal = servico.TipoCobranca == TipoCobranca.Empreitada
-                ? precoUnitario
-                : request.Quantidade * precoUnitario,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
+        var item = NovoItem(request.AtendimentoId, servico, request.PrecoUnitario, request.Quantidade);
 
         await _itemServicoRepository.AddAsync(item, cancellationToken);
         await _itemServicoRepository.SaveChangesAsync(cancellationToken);
@@ -74,6 +58,25 @@ public sealed class ItemServicoService : IItemServicoService
         await trava.ConfirmarAsync(cancellationToken);
 
         return MapResponse(item, servico);
+    }
+
+    internal static ItemServico NovoItem(long atendimentoId, Servico servico, decimal? precoUnitario, int quantidade)
+    {
+        // Valor editavel (DEC-23): o catalogo sugere o valor; o prestador pode sobrescrever.
+        var preco = precoUnitario ?? DefaultValorCatalogo(servico);
+        return new ItemServico
+        {
+            Uuid = Guid.NewGuid(),
+            AtendimentoId = atendimentoId,
+            ServicoId = servico.Id,
+            Quantidade = quantidade,
+            PrecoUnitario = preco,
+            TipoCobranca = servico.TipoCobranca,
+            // Empreitada nao multiplica por quantidade (DEC-04).
+            Subtotal = servico.TipoCobranca == TipoCobranca.Empreitada ? preco : quantidade * preco,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
     }
 
     public async Task<ItemServicoResponse> UpdateAsync(long empresaId, long id, ItemServicoUpdateRequest request, CancellationToken cancellationToken)
@@ -153,7 +156,7 @@ public sealed class ItemServicoService : IItemServicoService
     // servico: o já carregado pela operação; senão o que veio junto na consulta do item.
     private static ItemServicoResponse MapResponse(ItemServico item) => MapResponse(item, item.Servico);
 
-    private static ItemServicoResponse MapResponse(ItemServico item, Servico? servico)
+    internal static ItemServicoResponse MapResponse(ItemServico item, Servico? servico)
     {
         return new ItemServicoResponse
         {

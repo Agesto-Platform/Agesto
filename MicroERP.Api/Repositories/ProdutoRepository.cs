@@ -48,6 +48,14 @@ public sealed class ProdutoRepository : IProdutoRepository
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 
+    // Vários de uma vez, para o lançamento em lote não ir ao banco por produto.
+    public Task<List<Produto>> GetPorIdsAsync(long empresaId, IReadOnlyCollection<long> ids, bool track, CancellationToken cancellationToken)
+    {
+        var query = _dbContext.Produtos
+            .Where(p => p.EmpresaId == empresaId && ids.Contains(p.Id) && p.DeletedAt == null);
+        return (track ? query : query.AsNoTracking()).ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(Produto produto, CancellationToken cancellationToken)
     {
         await _dbContext.Produtos.AddAsync(produto, cancellationToken);

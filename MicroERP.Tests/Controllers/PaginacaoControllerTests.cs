@@ -37,7 +37,7 @@ public sealed class PaginacaoControllerTests
     public async Task Atendimentos_SemParametros_DevolveAPrimeiraPaginaCom20()
     {
         await using var db = await SeedAsync();
-        var controller = Autenticado(new AtendimentoController(BuildAtendimentoService(db)));
+        var controller = Autenticado(new AtendimentoController(BuildAtendimentoService(db), BuildItensService(db)));
 
         var pagina = Pagina<AtendimentoResponse>(await controller.GetAll(new PaginacaoQuery(), new AtendimentoFiltroQuery(), CancellationToken.None));
 
@@ -268,16 +268,12 @@ public sealed class PaginacaoControllerTests
         new(new AtendimentoRepository(db), new ClienteRepository(db), new ItemProdutoRepository(db), new ItemServicoRepository(db),
             new ProdutoRepository(db), new ConfiguracaoRepository(db), new UsuarioRepository(db));
 
-    private static OrcamentoService BuildOrcamentoService(AppDbContext db)
-    {
-        var atendimentoRepo = new AtendimentoRepository(db);
-        var itemProdutoRepo = new ItemProdutoRepository(db);
-        var itemServicoRepo = new ItemServicoRepository(db);
-        var produtoRepo = new ProdutoRepository(db);
-        return new OrcamentoService(new OrcamentoRepository(db), new ClienteRepository(db), BuildAtendimentoService(db),
-            new ItemProdutoService(itemProdutoRepo, atendimentoRepo, produtoRepo, itemServicoRepo, new ConfiguracaoRepository(db)),
-            new ItemServicoService(itemServicoRepo, atendimentoRepo, new ServicoRepository(db), itemProdutoRepo));
-    }
+    private static OrcamentoService BuildOrcamentoService(AppDbContext db) =>
+        new(new OrcamentoRepository(db), new ClienteRepository(db), BuildAtendimentoService(db), BuildItensService(db));
+
+    private static ItensAtendimentoService BuildItensService(AppDbContext db) =>
+        new(new AtendimentoRepository(db), new ItemProdutoRepository(db), new ItemServicoRepository(db),
+            new ProdutoRepository(db), new ServicoRepository(db), new ConfiguracaoRepository(db));
 
     private static T Autenticado<T>(T controller) where T : ControllerBase
     {
