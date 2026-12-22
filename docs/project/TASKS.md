@@ -113,7 +113,7 @@
 
 ## Panel and API speed (22/12/2026)
 
-> Fewer requests and fewer database round trips on Render Free (0.1 CPU). No migration. Jira: KAN-125. Status: in review, not merged. Tested with SQLite and mocks, not against a real PostgreSQL.
+> Fewer requests and fewer database round trips on Render Free (0.1 CPU). No migration. Jira: KAN-125. Status: done, in production since 22/12/2026 (PR #300, release #301). Automated tests use SQLite and mocks; Davi tested suggested materials and an orçamento conversion in production on 22/12/2026. The speed gain was not measured.
 
 | ID | Change | Where |
 |---|---|---|
