@@ -1,5 +1,6 @@
 ﻿using MicroERP.Api.Authorization;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -21,6 +22,7 @@ public sealed class UsuarioController : ApiControllerBase
 
     [HttpGet]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Lista os usuários da empresa.", typeof(IReadOnlyList<UsuarioResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll(CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -34,6 +36,7 @@ public sealed class UsuarioController : ApiControllerBase
     // já sai com a senha que o Dono definiu (DEC-59).
     [HttpPost]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Cria um acesso. Outro Dono recebe convite por email; o Agente já entra com a senha definida.", typeof(UsuarioConviteResponse), StatusCodes.Status409Conflict, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] UsuarioCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -67,6 +70,7 @@ public sealed class UsuarioController : ApiControllerBase
 
     [HttpPost("{id:long}/reenviar-convite")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Reenvia o convite por email.", typeof(UsuarioConviteResponse), StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> ReenviarConvite(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -80,6 +84,7 @@ public sealed class UsuarioController : ApiControllerBase
     // O Dono define a senha do Agente (DEC-59).
     [HttpPost("{id:long}/senha")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Define a senha do Agente.", typeof(UsuarioResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> DefinirSenha(long id, [FromBody] DefinirSenhaUsuarioRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -92,6 +97,7 @@ public sealed class UsuarioController : ApiControllerBase
 
     [HttpPut("{id:long}")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Atualiza um usuário.", typeof(UsuarioResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] UsuarioUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var donoId))
@@ -104,6 +110,7 @@ public sealed class UsuarioController : ApiControllerBase
 
     [HttpPost("{id:long}/desativar")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Desativa um usuário.", typeof(UsuarioResponse), StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Desativar(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var donoId))
@@ -116,6 +123,7 @@ public sealed class UsuarioController : ApiControllerBase
 
     [HttpPost("{id:long}/reativar")]
     [Authorize(Policy = Policies.Dono)]
+    [Documentar("Reativa um usuário.", typeof(UsuarioResponse), StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Reativar(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId) || !TryGetUsuarioId(out var donoId))
@@ -129,6 +137,7 @@ public sealed class UsuarioController : ApiControllerBase
     // Exclusão da própria conta (LGPD). Liberada para qualquer perfil, mesmo sem aceitar os termos.
     [HttpDelete]
     [PermiteTermosPendentes]
+    [Documentar("Exclui a própria conta.", StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Delete(CancellationToken cancellationToken)
     {
         if (!TryGetUsuarioId(out var usuarioId) || !TryGetEmpresaId(out var empresaId))

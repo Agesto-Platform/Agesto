@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,7 @@ public sealed class MetricasController : ApiControllerBase
     }
 
     [HttpGet("rentabilidade")]
+    [Documentar("Rentabilidade do período.", typeof(MetricasRentabilidadeResponse))]
     public async Task<ActionResult<ApiResponse>> GetRentabilidade([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -29,6 +31,7 @@ public sealed class MetricasController : ApiControllerBase
     }
 
     [HttpGet("vendas")]
+    [Documentar("Métricas de vendas do período.", typeof(MetricasVendasResponse))]
     public async Task<ActionResult<ApiResponse>> GetVendas([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -39,6 +42,7 @@ public sealed class MetricasController : ApiControllerBase
     }
 
     [HttpGet("servicos")]
+    [Documentar("Métricas de serviços do período.", typeof(MetricasServicosResponse))]
     public async Task<ActionResult<ApiResponse>> GetServicos([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -49,6 +53,7 @@ public sealed class MetricasController : ApiControllerBase
     }
 
     [HttpGet("estoque")]
+    [Documentar("Métricas de estoque do período.", typeof(MetricasEstoqueResponse))]
     public async Task<ActionResult<ApiResponse>> GetEstoque([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -59,6 +64,7 @@ public sealed class MetricasController : ApiControllerBase
     }
 
     [HttpGet("dashboard")]
+    [Documentar("Números da Visão geral do painel.", typeof(DashboardResponse))]
     public async Task<ActionResult<ApiResponse>> GetDashboard([FromQuery] DateTime? de, [FromQuery] DateTime? ate, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

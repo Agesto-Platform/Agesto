@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 
 namespace MicroERP.Api.Controllers;
 
@@ -19,6 +20,7 @@ public sealed class AppController : ApiControllerBase
     }
 
     [HttpGet("versao")]
+    [Documentar("Versão mínima do app, link do APK e link do manual. Não exige login.", typeof(AppVersaoResponse))]
     public ActionResult<ApiResponse> GetVersao()
     {
         return Ok(new ApiResponse

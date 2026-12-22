@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ public sealed class ClienteController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Lista os clientes, por página.", typeof(PaginaResponse<ClienteResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] PaginacaoQuery paginacao, [FromQuery] ClienteFiltroQuery filtro, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -31,6 +33,7 @@ public sealed class ClienteController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um cliente.", typeof(ClienteResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -48,6 +51,7 @@ public sealed class ClienteController : ApiControllerBase
     }
 
     [HttpPost]
+    [Documentar("Cadastra um cliente.", typeof(ClienteResponse), StatusCodes.Status409Conflict, StatusCodes.Status422UnprocessableEntity, Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] ClienteCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -74,6 +78,7 @@ public sealed class ClienteController : ApiControllerBase
     }
 
     [HttpPut("{id:long}")]
+    [Documentar("Atualiza um cliente.", typeof(ClienteResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] ClienteUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -99,6 +104,7 @@ public sealed class ClienteController : ApiControllerBase
     }
 
     [HttpDelete("{id:long}")]
+    [Documentar("Exclui um cliente.", StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

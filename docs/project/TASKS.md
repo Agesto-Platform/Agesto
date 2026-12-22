@@ -353,7 +353,7 @@
 
 | KAN | Descrição | Prioridade | Responsável |
 |-----|-----------|------------|-------------|
-| KAN-46 | Documentação de API (Swagger/OpenAPI) — parcial: Swashbuckle configurado, UI só em Development; sem documentação publicada | Baixa | Davi Oliveira (depois do lançamento) |
+| KAN-46 | ~~Documentação de API (Swagger/OpenAPI)~~ ✅ 22/12/2026: `/swagger` is served in production too, read-only and without the superadmin routes; every route has a description, response type and errors | Baixa | Davi Oliveira |
 | — | ~~Documentação de deploy~~ ✅ `deploy/README.md` | Baixa | — |
 | KAN-43 | Testes de integração ponta-a-ponta — roteiro do ensaio geral até 03/11 | Alta | Davi Oliveira |
 | KAN-44 | ~~Manual do usuário — versão curta até 08/12~~ ✅ 23/11/2026 (PR #230) | Média | — |
@@ -491,7 +491,7 @@ Ordem sugerida, se o Davi aprovar: Pix e garantia; lembrete de manutenção; ace
 
 ### Depois do lançamento
 2. Auditoria de `REQUIREMENTS.md` e remoção da documentação legada (Davi Gomes)
-3. Débitos residuais: margem/hora (KAN-29), "Otimizar dia" (fase 2 da rota, DEC-37/38, KAN-27), descarga de Orçamento no sync (KAN-26) (Davi Gomes); lazy-load do Recharts e testes do web (KAN-30), documentação da API (KAN-46) (Davi Oliveira); redesign do app e testes contra PostgreSQL real no CI (Diego)
+3. Débitos residuais: margem/hora (KAN-29), "Otimizar dia" (fase 2 da rota, DEC-37/38, KAN-27), descarga de Orçamento no sync (KAN-26) (Davi Gomes); lazy-load do Recharts e testes do web (KAN-30) (Davi Oliveira); redesign do app e testes contra PostgreSQL real no CI (Diego)
 4. Planos futuros de 13/11/2026 (seção acima), quando o Davi decidir quais entram e em que ordem
 
 ---

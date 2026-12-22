@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Lista os serviços, por página.", typeof(PaginaResponse<ServicoResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] PaginacaoQuery paginacao, [FromQuery] ServicoFiltroQuery filtro, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -33,6 +35,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um serviço.", typeof(ServicoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -50,6 +53,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpPost]
+    [Documentar("Cadastra um serviço.", typeof(ServicoResponse), Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] ServicoCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -73,6 +77,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpPut("{id:long}")]
+    [Documentar("Atualiza um serviço.", typeof(ServicoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] ServicoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -94,6 +99,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpPost("{id:long}/revisar")]
+    [Documentar("Marca o serviço como revisado.", typeof(ServicoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> MarcarRevisado(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -111,6 +117,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpDelete("{id:long}")]
+    [Documentar("Exclui um serviço.", StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -130,6 +137,7 @@ public sealed class ServicoController : ApiControllerBase
     // ---- Materiais sugeridos (kit) do serviço ----
 
     [HttpGet("{id:long}/sugeridos")]
+    [Documentar("Materiais sugeridos do serviço.", typeof(IReadOnlyList<ServicoSugeridoResponse>), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetSugeridos(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -147,6 +155,7 @@ public sealed class ServicoController : ApiControllerBase
     }
 
     [HttpPut("{id:long}/sugeridos")]
+    [Documentar("Troca a lista de materiais sugeridos do serviço.", typeof(IReadOnlyList<ServicoSugeridoResponse>), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> PutSugeridos(long id, [FromBody] List<ServicoSugeridoRequest> request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))

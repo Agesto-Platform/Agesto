@@ -1,4 +1,5 @@
 using MicroERP.Api.DTOs;
+using MicroERP.Api.Http;
 using MicroERP.Api.Services.Exceptions;
 using MicroERP.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ public sealed class ProdutoController : ApiControllerBase
     }
 
     [HttpGet]
+    [Documentar("Lista os produtos, por página.", typeof(PaginaResponse<ProdutoResponse>))]
     public async Task<ActionResult<ApiResponse>> GetAll([FromQuery] PaginacaoQuery paginacao, [FromQuery] ProdutoFiltroQuery filtro, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -31,6 +33,7 @@ public sealed class ProdutoController : ApiControllerBase
     }
 
     [HttpGet("{id:long}")]
+    [Documentar("Um produto.", typeof(ProdutoResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -48,6 +51,7 @@ public sealed class ProdutoController : ApiControllerBase
     }
 
     [HttpPost]
+    [Documentar("Cadastra um produto.", typeof(ProdutoResponse), Status = StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse>> Create([FromBody] ProdutoCreateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -63,6 +67,7 @@ public sealed class ProdutoController : ApiControllerBase
     }
 
     [HttpPut("{id:long}")]
+    [Documentar("Atualiza um produto.", typeof(ProdutoResponse), StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Update(long id, [FromBody] ProdutoUpdateRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
@@ -84,6 +89,7 @@ public sealed class ProdutoController : ApiControllerBase
     }
 
     [HttpDelete("{id:long}")]
+    [Documentar("Exclui um produto.", StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> Delete(long id, CancellationToken cancellationToken)
     {
         if (!TryGetEmpresaId(out var empresaId))
