@@ -102,7 +102,7 @@ public sealed class AgenteFerramentas : IAgenteFerramentas
             "Prepara uma mensagem de WhatsApp para um cliente (cobrança, lembrete, confirmação). Não envia nada: o painel mostra um botão para o dono revisar e enviar pelo WhatsApp dele.",
             Props(
                 ("cliente_id", Inteiro("Id do cliente (veja buscar_clientes)")),
-                ("mensagem", Texto("Texto da mensagem, cordial e curto, em português"))),
+                ("mensagem", Texto("Texto da mensagem, cordial e curto, em português, sem asteriscos nem outra formatação"))),
             ["cliente_id", "mensagem"]),
         new("propor_mudanca_atendimento",
             "Propõe ao dono uma mudança num atendimento pendente: concluir, cancelar, reagendar (nova data e, se quiser, nova hora) ou trocar o responsável. Não muda nada: o painel mostra um cartão para o dono confirmar ou descartar. Para cancelar, não junte outras mudanças; ao concluir, só dá para trocar também o responsável.",

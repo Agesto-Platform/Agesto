@@ -64,6 +64,16 @@ private bool TryGetUsuarioId(out long usuarioId)
 
 > **Débito resolvido:** os métodos `TryGetEmpresaId`, `TryGetUsuarioId` e `TryGetPerfil` vivem na classe base `ApiControllerBase`. A área de superadmin usa `AdminControllerBase`, com `TryGetAdminId` (DEC-52).
 
+### Performance changes of 22/12/2026 (KAN-125)
+- **Batch write of atendimento items:** `POST /api/atendimento/{id}/itens` (Dono) adds up to 100 items in one request, all or none. `ItensAtendimentoService` locks the atendimento row (`TravarParaAlteracaoAsync`), loads the products and the services with one query each, checks stock by the sum of the lines of each product (no stock is deducted for a cancelled atendimento or when the empresa does not control stock) and saves items, stock and the atendimento totals in a single `SaveChanges`. The web uses it for every item it adds, and the orçamento conversion (`OrcamentoService`) calls the same service. `POST /api/itemproduto` and `POST /api/itemservico` still exist, one item per request.
+- **Next atendimento:** `GET /api/atendimento/proximo` (Dono) returns the next pending scheduled atendimento from now on (id, date and client name), or null.
+- **Agenda queries:** the agenda, the bell and the history (`AtendimentoRepository.ParaAgenda`) read only the fields they show and load each atendimento's services and products in separate queries (`AsSplitQuery`), instead of one join that multiplied services × products.
+- **In-memory cache of `Configuracao`:** `ConfiguracaoRepository` keeps the untracked read of the empresa's configuration in `IMemoryCache` for up to 5 minutes and removes it on `SaveChangesAsync`. Tracked reads always go to the database, and so does the sync (`SyncRepository`). While two API instances run at once (during a deploy), a saved change can take up to 5 minutes to reach the other one.
+- **CORS preflight:** the CORS policy sets `SetPreflightMaxAge` to 2 hours, so the browser does not repeat the `OPTIONS` of a URL on every call.
+
+### API documentation (KAN-46)
+`/swagger` is served in production too (`Http/DocumentacaoDaApi.cs`). Outside the Development environment the page is read-only (no "Try it out"), and the superadmin routes (`api/admin`) are left out everywhere.
+
 ---
 
 ## 3. Modelo de Dados
@@ -356,6 +366,9 @@ GET /api/metrics/estoque
 GET /api/metrics/dashboard
      → Agregador dos três blocos acima num único payload
      → KAN-81 — concluído
+     → ?blocos=estoque,vendas (KAN-125): only the requested blocks are computed
+       (rentabilidade, vendas, servicos, estoque) and the others come as null;
+       without the parameter, all of them; an unknown block returns 400
 ```
 
 ### Camadas envolvidas
@@ -366,6 +379,7 @@ GET /api/metrics/dashboard
 - Receita conta apenas atendimentos com `Status = Concluido`; movimentação de estoque conta itens de atendimentos com `Status != Cancelado`.
 - Bloco Vendas soma `ItemProduto.Subtotal`; bloco Serviços soma `ItemServico.Subtotal` — nunca o `ValorTotal` do `Atendimento`, para não duplicar receita entre os blocos (concretiza a separação venda/serviço da DEC-15).
 - Joins com `Produtos`/`Servicos` também filtram `DeletedAt == null`, evitando que catálogo soft-deletado entre nas somas.
+- Stock-out forecast (KAN-125): the days of the period are counted by its duration (`Ceiling((ate - de).TotalDays)`, at least 1), because the web sends `ate` as the end of the day. "Produto parado" still counts 30 days back from `ate` or from now, whichever comes first.
 
 ---
 
@@ -402,6 +416,8 @@ web/src/
 - **Formulários em drawer lateral (slide-over)**, não modal central nem página cheia — mantém a lista visível durante a edição.
 - **Costura mock↔API real:** `VITE_USE_MOCKS=true|false` liga/desliga o MSW; desligar aponta para a API real via `VITE_API_BASE_URL`, sem mudar código de feature.
 - **Delta do Atendimento resolvido no front:** `GET /api/atendimento` devolve o `AtendimentoResponse` real (só `clienteId`, sem nome); o nome do cliente é resolvido no front juntando com a lista de clientes já carregada. Encerrou o formato fictício "AtendimentoResumo" que existia na apresentação.
+- **Fewer and smaller requests (KAN-125):** the period sent to the dashboard ends at the end of today (`lib/period.ts`), so the URL stays the same all day and the browser reuses the CORS preflight. The Visão geral reads `GET /api/atendimento/proximo` instead of the month's agenda. Produtos and Serviços ask the dashboard only for their blocks (`useDashboard(period, blocos)`) and reuse the full dashboard when it is already cached. Every item added to an atendimento goes through one `POST /api/atendimento/{id}/itens` (`useAddItens`).
+- **Read alerts in the bell (KAN-126):** `layout/avisosLidos.ts` keeps in `localStorage`, per user, which alerts of the top-bar bell were marked as read (atendimento id and date only). The badge counts only the unread ones. Marking as read does not change the atendimento and does not follow the user to another device; an alert counts again when the atendimento is rescheduled or moves from today to overdue.
 
 Ver DEC-25 em `DECISIONS.md` para o histórico completo da decisão, e TASKS.md (seção "Frontend Web") para a tabela de tasks/commits e pendências (testes de componente, lazy-load do Recharts).
 
