@@ -7,6 +7,7 @@ import { periodRange } from '../lib/period'
 import type { AcaoAgente, AcaoAtendimento, AcaoWhatsApp, AgenteMensagem, AgentePerguntaRequest, AgenteResposta, AgenteUso } from '../types/api'
 import { aplicarProposta, mudancas } from './propostas'
 import type { Period } from './PeriodSwitch'
+import { TextoDoAgente } from './TextoDoAgente'
 import { saudacao, useConta } from './useConta'
 
 const CHIPS: [IconName, string][] = [
@@ -172,7 +173,7 @@ export function AgentPanel({
               {mensagens.map((m, i) => (
                 <li key={i} className={`msg ${m.papel}`}>
                   <span className="sr-only">{m.papel === 'usuario' ? 'Você:' : 'Agente:'}</span>
-                  {m.texto}
+                  {m.papel === 'agente' ? <TextoDoAgente texto={m.texto} /> : m.texto}
                   {m.acoes && m.acoes.length > 0 && <Rascunhos acoes={m.acoes} />}
                 </li>
               ))}
