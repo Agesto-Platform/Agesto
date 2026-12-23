@@ -135,6 +135,7 @@ export function AssinaturaAdminCard({ empresaId, assinatura: a }: { empresaId: n
           </div>
         </div>
         {a.pagamentos.length > 0 ? (
+          <div className="table-wrap adm-sangria">
           <table className="t adm-pagamentos">
             <thead>
               <tr>
@@ -171,6 +172,7 @@ export function AssinaturaAdminCard({ empresaId, assinatura: a }: { empresaId: n
               ))}
             </tbody>
           </table>
+          </div>
         ) : (
           <p className="muted adm-sem-pagamentos">
             Nenhum pagamento registrado.{!a.pagoAte && ' Sem "pago até", a empresa não é bloqueada por atraso.'}

@@ -88,7 +88,7 @@ function Responder({ ticket }: { ticket: Ticket }) {
   }
 
   return (
-    <form onSubmit={enviar} className="ticket-form" style={{ marginTop: 18 }}>
+    <form onSubmit={enviar} className="adm-resposta">
       {erro && (
         <p className="form-error" role="alert">
           {erro}
@@ -99,24 +99,29 @@ function Responder({ ticket }: { ticket: Ticket }) {
         <textarea
           id={msgId}
           className="textarea"
-          rows={5}
+          rows={4}
           value={mensagem}
           onChange={(e) => setMensagem(e.target.value)}
           maxLength={MENSAGEM_MAX}
+          aria-describedby={msgId + '-dica'}
         />
+        <span className="hint" id={msgId + '-dica'}>
+          {ticket.donoNome ?? 'O Dono'} recebe a resposta por email.
+        </span>
       </div>
-      <SelectField<StatusTicket> label="Status depois da resposta" value={status} onChange={setStatus} options={STATUS} />
-      <div className="form-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {STATUS.filter((s) => s.value !== ticket.status).map((s) => (
-            <Button key={s.value} size="sm" variant="ghost" disabled={ocupado} onClick={() => soStatus(s.value)}>
-              Marcar {s.label.toLowerCase()}
-            </Button>
-          ))}
-        </div>
+      <div className="adm-resposta-enviar">
+        <SelectField<StatusTicket> label="Status depois da resposta" value={status} onChange={setStatus} options={STATUS} />
         <Button type="submit" variant="primary" icon="send" disabled={ocupado}>
           {responder.isPending ? 'Enviando…' : 'Enviar resposta'}
         </Button>
+      </div>
+      <div className="adm-so-status" role="group" aria-label="Mudar a situação sem responder">
+        <span>Sem responder:</span>
+        {STATUS.filter((s) => s.value !== ticket.status).map((s) => (
+          <Button key={s.value} size="sm" disabled={ocupado} onClick={() => soStatus(s.value)}>
+            Marcar {s.label.toLowerCase()}
+          </Button>
+        ))}
       </div>
     </form>
   )

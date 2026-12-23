@@ -19,6 +19,7 @@ import { ApiError } from '../lib/api'
 import { dataCurta, hora } from '../lib/format'
 import type { PerfilUsuario } from '../types/api'
 import { AuditoriaLista } from './AuditoriaLista'
+import { comAno, ultimoAcesso } from './datas'
 import { AssinaturaAdminCard } from './AssinaturaAdminCard'
 import {
   avisoDeEnvio,
@@ -161,6 +162,8 @@ export function AdminEmpresaPage() {
     )
 
   const e = empresa.data
+  const dono = e.usuarios.find((u) => u.perfil === 'Dono')
+  const ativos = e.usuarios.filter((u) => u.ativo).length
 
   const colunas: Column<UsuarioAdminItem>[] = [
     {
@@ -257,7 +260,7 @@ export function AdminEmpresaPage() {
       </p>
       <PageHead
         title={e.nome}
-        sub={[e.documento, `cliente desde ${dataCurta(e.createdAt)}`].filter(Boolean).join(' · ')}
+        sub={[e.documento, `Cliente desde ${comAno(e.createdAt)}`, dono && `Dono: ${dono.nome} (${dono.email})`].filter(Boolean).join(' · ')}
         badge={
           e.ativa ? (
             <Badge tone="ok" dot>
@@ -291,8 +294,10 @@ export function AdminEmpresaPage() {
 
       <div className="adm-stats">
         <div className="card">
-          <span>Usuários</span>
-          <b>{e.usuarios.length}</b>
+          <span>Usuários ativos</span>
+          <b>
+            {ativos} de {e.usuarios.length}
+          </b>
         </div>
         <div className="card">
           <span>Clientes cadastrados</span>
@@ -304,7 +309,7 @@ export function AdminEmpresaPage() {
         </div>
         <div className="card">
           <span>Último acesso</span>
-          <b>{e.ultimoAcessoEm ? dataCurta(e.ultimoAcessoEm) : 'Nunca'}</b>
+          <b title={e.ultimoAcessoEm ? quando(e.ultimoAcessoEm) : undefined}>{ultimoAcesso(e.ultimoAcessoEm)}</b>
         </div>
       </div>
 
@@ -320,14 +325,14 @@ export function AdminEmpresaPage() {
             </Button>
           }
         />
-        <CardBody>
+        <CardBody className="adm-tabela">
           <DataTable columns={colunas} rows={e.usuarios} getKey={(u) => u.id} empty={{ title: 'Nenhum usuário' }} />
         </CardBody>
       </Card>
 
       <Card className="adm-bloco">
-        <CardHead title="Histórico da equipe nesta empresa" />
-        <CardBody>
+        <CardHead title="Histórico da equipe nesta empresa" subtitle="Bloqueios, pagamentos, senhas e acessos registrados nesta empresa." />
+        <CardBody className="adm-tabela">
           <AuditoriaLista empresaId={e.id} />
         </CardBody>
       </Card>

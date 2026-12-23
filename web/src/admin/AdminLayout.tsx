@@ -28,7 +28,7 @@ export function AdminLayout() {
           <span className="badge future">Superadmin</span>
         </div>
         <nav className="adm-nav" aria-label="Área de superadmin">
-          <NavLink to="/admin" end>
+          <NavLink to="/admin" end className={({ isActive }) => (isActive || location.pathname.startsWith('/admin/empresas') ? 'active' : undefined)}>
             Empresas
           </NavLink>
           <NavLink to="/admin/suporte">Suporte</NavLink>
