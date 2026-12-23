@@ -74,6 +74,13 @@ private bool TryGetUsuarioId(out long usuarioId)
 ### API documentation (KAN-46)
 `/swagger` is served in production too (`Http/DocumentacaoDaApi.cs`). Outside the Development environment the page is read-only (no "Try it out"), and the superadmin routes (`api/admin`) are left out everywhere.
 
+### Agente prompt: language and formatting (KAN-127)
+`PromptAgente` (`Services/Insights/ClaudeInsightsGerador.cs`) tells the chat (`POST /api/agente/perguntar`) how to answer the Dono, in two blocks:
+- **"Como falar":** everyday Brazilian Portuguese, the answer in the first sentence, the words of the screens instead of the names of the data fields (for example "acaba em cerca de 4 dias" for `rupturaIminente`), dates as people say them, and at most 5 sentences or a list of up to 6 items.
+- **"Formatação":** only bold (`**text**`), lists (`- `) and paragraphs, because that is all the web panel renders (section 10). No titles, tables, links, italics or code.
+
+The text of a WhatsApp draft (tool `preparar_whatsapp`, `Services/AgenteFerramentas.cs`) stays plain, with no asterisks, because it goes as it is to the client's WhatsApp.
+
 ---
 
 ## 3. Modelo de Dados
@@ -418,6 +425,8 @@ web/src/
 - **Delta do Atendimento resolvido no front:** `GET /api/atendimento` devolve o `AtendimentoResponse` real (só `clienteId`, sem nome); o nome do cliente é resolvido no front juntando com a lista de clientes já carregada. Encerrou o formato fictício "AtendimentoResumo" que existia na apresentação.
 - **Fewer and smaller requests (KAN-125):** the period sent to the dashboard ends at the end of today (`lib/period.ts`), so the URL stays the same all day and the browser reuses the CORS preflight. The Visão geral reads `GET /api/atendimento/proximo` instead of the month's agenda. Produtos and Serviços ask the dashboard only for their blocks (`useDashboard(period, blocos)`) and reuse the full dashboard when it is already cached. Every item added to an atendimento goes through one `POST /api/atendimento/{id}/itens` (`useAddItens`).
 - **Read alerts in the bell (KAN-126):** `layout/avisosLidos.ts` keeps in `localStorage`, per user, which alerts of the top-bar bell were marked as read (atendimento id and date only). The badge counts only the unread ones. Marking as read does not change the atendimento and does not follow the user to another device; an alert counts again when the atendimento is rescheduled or moves from today to overdue.
+- **Agente answers with formatting (KAN-127):** `layout/TextoDoAgente.tsx` turns the Agente's answer into React elements (bold, bulleted and numbered lists, paragraphs), never into HTML. A title line becomes a bold line, backticks are removed, and anything else the prompt does not allow (a table, a link) shows as plain text. The Dono's own messages are shown as typed.
+- **Superadmin screens (KAN-128, KAN-129):** the superadmin area lives in `web/src/admin`, apart from the Dono's features. The Empresas list (`AdminEmpresasPage`) has four summary cards at the top that work as filters: Todas as empresas, Em dia, Precisam de atenção (assinatura `VenceEmBreve`, `EmCarencia` or `Atrasada`) and Bloqueadas (empresa not active). The search goes to the API (`?busca=`), the assinatura filter runs in the browser, and the cards always count over the full list, not over the search result. The company page (`AdminEmpresaPage`) shows the Dono's name and email, "Usuários ativos N de M" and the last access in words ("Hoje", "Há 5 dias"; `admin/datas.ts`). In the ticket drawer (`AdminSuportePage`), answering the Dono and changing the status without answering are two separate groups. The ticket conversation (`features/suporte/TicketConversa`) is shared with the Dono's Suporte page, so its spacing inside a drawer is defined once, in `features/suporte/suporte.css`.
 
 Ver DEC-25 em `DECISIONS.md` para o histórico completo da decisão, e TASKS.md (seção "Frontend Web") para a tabela de tasks/commits e pendências (testes de componente, lazy-load do Recharts).
 
