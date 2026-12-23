@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Badge, Button, ConfirmDialog, DataTable, Drawer, PageHead, TextField, useToast, type Column } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { dataCurta } from '../lib/format'
-import { avisoDeEnvio, useAtivoAdmin, useConvidarAdmin, useEquipeAdmin, useReenviarConviteAdmin } from './queries'
-import { adminLogado } from './sessao'
+import { avisoDeEnvio, useAtivoAdmin, useConvidarAdmin, useEquipeAdmin, useEsquecerDispositivosAdmin, useReenviarConviteAdmin } from './queries'
+import { adminLogado, clearAdminDispositivo } from './sessao'
 import type { AdminConta, AdminConvidarInput, ConviteEnviado } from './types'
 
 const VAZIO: AdminConvidarInput = { nome: '', email: '' }
@@ -46,6 +46,7 @@ export function AdminEquipePage() {
   const criar = useConvidarAdmin()
   const reenviar = useReenviarConviteAdmin()
   const ativo = useAtivoAdmin()
+  const esquecer = useEsquecerDispositivosAdmin()
   const [aberto, setAberto] = useState(false)
   const [form, setForm] = useState(VAZIO)
   const [erro, setErro] = useState<string | null>(null)
@@ -63,6 +64,17 @@ export function AdminEquipePage() {
       avisar(await reenviar.mutateAsync(a.id), 'Convite reenviado')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Não foi possível reenviar o convite.')
+    }
+  }
+
+  // Todos os navegadores em que eu marquei "Lembrar deste dispositivo" voltam a pedir o código.
+  const esquecerDispositivos = async () => {
+    try {
+      await esquecer.mutateAsync()
+      clearAdminDispositivo()
+      toast.success('Pronto. O seu próximo login pede o código em qualquer dispositivo.')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Não foi possível esquecer os dispositivos.')
     }
   }
 
@@ -84,7 +96,12 @@ export function AdminEquipePage() {
       align: 'right',
       cell: (a) =>
         String(a.id) === meuId ? (
-          <span className="muted">Você</span>
+          <div className="adm-acoes">
+            <span className="muted">Você</span>
+            <Button size="sm" variant="ghost" onClick={esquecerDispositivos} disabled={esquecer.isPending}>
+              Esquecer dispositivos lembrados
+            </Button>
+          </div>
         ) : (
           <div className="adm-acoes">
             {a.ativo && a.convitePendente && (

@@ -29,6 +29,8 @@ const ACAO: Record<string, string> = {
   'conta-bloqueada': 'Conta de admin bloqueada por senhas erradas',
   'login-codigo-enviado': 'Recebeu o código de acesso',
   'login-codigo-falhou': 'Código de acesso recusado',
+  'dispositivo-lembrado': 'Passou a lembrar um dispositivo',
+  'dispositivos-esquecidos': 'Esqueceu os dispositivos lembrados',
   'registrar-pagamento': 'Registrou pagamento',
   'desfazer-pagamento': 'Desfez pagamento',
   'atualizar-assinatura': 'Ajustou a assinatura',

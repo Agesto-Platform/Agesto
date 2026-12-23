@@ -108,6 +108,9 @@ public sealed class ConviteServiceTests
         await db.SaveChangesAsync();
 
         await Convites(db, fila).EnviarParaAdminAsync(admin, CancellationToken.None);
+        // Um dispositivo lembrado com a senha antiga: tem de cair quando a senha for criada.
+        await DispositivosConfiaveis.EmitirAsync(db, admin.Id, DateTime.UtcNow, CancellationToken.None);
+        await db.SaveChangesAsync();
 
         var email = Assert.Single(fila.Enviados);
         Assert.Contains("https://agesto.exemplo/admin/criar-senha#token=", email.Texto);
@@ -123,6 +126,7 @@ public sealed class ConviteServiceTests
         Assert.Equal(PasswordVerificationResult.Success,
             new PasswordHasher<AdminPlataforma>().VerifyHashedPassword(admin, admin.Senha, "senha-bem-longa-123"));
         Assert.Contains(db.AuditoriasAdmin, a => a.Acao == "criar-senha" && a.AdminId == admin.Id);
+        Assert.NotNull(db.DispositivosConfiaveisAdmin.Single().RevogadoEm);
 
         // Uso único.
         await Assert.ThrowsAsync<TokenRedefinicaoInvalidoException>(() => Senhas(db).CriarSenhaAdminAsync(

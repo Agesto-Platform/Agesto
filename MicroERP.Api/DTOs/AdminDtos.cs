@@ -15,6 +15,11 @@ public sealed class AdminLoginRequest
     [Required(ErrorMessage = "Senha obrigatória.")]
     [MaxLength(128, ErrorMessage = "Senha deve ter no máximo 128 caracteres.")]
     public string Senha { get; set; } = string.Empty;
+
+    // Token de "Lembrar deste dispositivo" guardado no navegador (DEC-52). Com a
+    // senha certa e o token ainda válido, o login não pede o código do email.
+    [MaxLength(100, ErrorMessage = "Dispositivo inválido.")]
+    public string? Dispositivo { get; set; }
 }
 
 // Convite de alguém para a equipe do Agesto (DEC-55): a pessoa cria a senha pelo link.
@@ -61,6 +66,11 @@ public sealed class AdminAuthResponse
     public bool ExigeCodigo { get; set; }
     public string? Desafio { get; set; }
     public string? EmailMascarado { get; set; }
+
+    // Só quando o admin pediu para lembrar o dispositivo ao confirmar o código:
+    // o token que o navegador guarda e manda nos próximos logins, e até quando vale.
+    public string? Dispositivo { get; set; }
+    public DateTime? DispositivoExpiraEm { get; set; }
 }
 
 public sealed class AdminCodigoRequest
@@ -72,6 +82,9 @@ public sealed class AdminCodigoRequest
     [Required(ErrorMessage = "Código obrigatório.")]
     [MaxLength(12, ErrorMessage = "Código inválido.")]
     public string Codigo { get; set; } = string.Empty;
+
+    // "Lembrar deste dispositivo por 30 dias": dispensa o código neste navegador.
+    public bool LembrarDispositivo { get; set; }
 }
 
 public sealed class AdminResponse

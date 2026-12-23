@@ -191,6 +191,15 @@ export function avisoDeEnvio(r: ConviteEnviado, oQue = 'Convite enviado'): { ok:
       }
 }
 
+/** Os dispositivos lembrados do próprio admin voltam a pedir o código no login (DEC-52). */
+export function useEsquecerDispositivosAdmin() {
+  const invalidar = useInvalidarAdmin()
+  return useMutation({
+    mutationFn: () => adminApi.post<{ dispositivos: number }>('/api/admin/auth/dispositivos/esquecer', {}),
+    onSuccess: invalidar,
+  })
+}
+
 export function useAtivoAdmin() {
   const invalidar = useInvalidarAdmin()
   return useMutation({

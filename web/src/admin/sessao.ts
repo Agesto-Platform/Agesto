@@ -21,6 +21,17 @@ export const clearAdminToken = (): void => {
   localStorage.removeItem(KEY)
 }
 
+/**
+ * "Lembrar deste dispositivo" (DEC-52): token que dispensa o código do email neste
+ * navegador por 30 dias. Não é sessão: sozinho não entra, a senha continua
+ * obrigatória. Fica no localStorage porque precisa durar depois de fechar a aba.
+ */
+const KEY_DISPOSITIVO = 'agesto_admin_dispositivo'
+
+export const getAdminDispositivo = (): string | null => localStorage.getItem(KEY_DISPOSITIVO)
+export const setAdminDispositivo = (token: string): void => localStorage.setItem(KEY_DISPOSITIVO, token)
+export const clearAdminDispositivo = (): void => localStorage.removeItem(KEY_DISPOSITIVO)
+
 export const adminApi = criarApi({ getToken: getAdminToken, clearToken: clearAdminToken, loginPath: '/admin/login' })
 
 export interface AdminClaims {

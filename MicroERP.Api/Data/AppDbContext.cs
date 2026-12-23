@@ -25,6 +25,7 @@ public class AppDbContext : DbContext
     public DbSet<AdminPlataforma> AdminsPlataforma => Set<AdminPlataforma>();
     public DbSet<AuditoriaAdmin> AuditoriasAdmin => Set<AuditoriaAdmin>();
     public DbSet<TokenRedefinicaoSenha> TokensRedefinicaoSenha => Set<TokenRedefinicaoSenha>();
+    public DbSet<DispositivoConfiavelAdmin> DispositivosConfiaveisAdmin => Set<DispositivoConfiavelAdmin>();
     public DbSet<UsoIa> UsosIa => Set<UsoIa>();
     public DbSet<PagamentoAssinatura> PagamentosAssinatura => Set<PagamentoAssinatura>();
     public DbSet<TicketSuporte> TicketsSuporte => Set<TicketSuporte>();
@@ -170,6 +171,18 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.UsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Admin)
+                .WithMany()
+                .HasForeignKey(e => e.AdminId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DispositivoConfiavelAdmin>(entity =>
+        {
+            entity.ToTable("DispositivosConfiaveisAdmin");
+            entity.Property(e => e.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.AdminId);
             entity.HasOne(e => e.Admin)
                 .WithMany()
                 .HasForeignKey(e => e.AdminId)

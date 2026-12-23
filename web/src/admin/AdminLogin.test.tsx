@@ -74,6 +74,46 @@ describe('AdminLogin (duas etapas, DEC-52)', () => {
     expect(screen.getByLabelText(/Código/)).toBeInTheDocument()
   })
 
+  it('marcando "Lembrar deste dispositivo", manda o pedido e guarda o token no navegador', async () => {
+    post.mockResolvedValueOnce({ token: '', exigeCodigo: true, desafio: 'abc', emailMascarado: null })
+    post.mockResolvedValueOnce({ token: jwt(), expiresAt: '', admin: {}, dispositivo: 'disp-1', dispositivoExpiraEm: '' })
+    renderizar()
+
+    const user = await preencherSenha()
+    await user.type(await screen.findByLabelText(/Código/), '123456')
+    await user.click(screen.getByRole('checkbox', { name: 'Lembrar deste dispositivo por 30 dias' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByText('painel do admin')).toBeInTheDocument()
+    expect(post).toHaveBeenLastCalledWith('/api/admin/auth/login/codigo', { desafio: 'abc', codigo: '123456', lembrarDispositivo: true })
+    expect(localStorage.getItem('agesto_admin_dispositivo')).toBe('disp-1')
+  })
+
+  it('com dispositivo lembrado, manda o token com a senha e entra sem pedir código', async () => {
+    localStorage.setItem('agesto_admin_dispositivo', 'disp-1')
+    post.mockResolvedValueOnce({ token: jwt(), expiresAt: '', admin: {} })
+    renderizar()
+
+    await preencherSenha()
+
+    expect(await screen.findByText('painel do admin')).toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('/api/admin/auth/login', { email: 'equipe@agesto.com', senha: 'senha-bem-longa-123', dispositivo: 'disp-1' })
+    expect(localStorage.getItem('agesto_admin_dispositivo')).toBe('disp-1')
+  })
+
+  it('dispositivo que não vale mais sai do navegador e o código é pedido', async () => {
+    localStorage.setItem('agesto_admin_dispositivo', 'vencido')
+    post.mockResolvedValueOnce({ token: '', exigeCodigo: true, desafio: 'abc', emailMascarado: null })
+    renderizar()
+
+    await preencherSenha()
+
+    expect(await screen.findByLabelText(/Código/)).toBeInTheDocument()
+    expect(localStorage.getItem('agesto_admin_dispositivo')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Lembrar deste dispositivo por 30 dias' })).not.toBeChecked()
+  })
+
   it('conta bloqueada mostra a mensagem da API', async () => {
     post.mockRejectedValueOnce(new ApiError(423, 'Conta bloqueada por excesso de tentativas. Tente de novo em 15 min.'))
     renderizar()

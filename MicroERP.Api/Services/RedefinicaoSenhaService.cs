@@ -119,6 +119,8 @@ public sealed class RedefinicaoSenhaService : IRedefinicaoSenhaService
         admin.EmailConfirmadoEm ??= agora;
         admin.UpdatedAt = agora;
 
+        // Senha nova: os dispositivos lembrados com a senha antiga deixam de valer.
+        await DispositivosConfiaveis.RevogarTodosAsync(_db, admin.Id, agora, cancellationToken);
         AdminAuditoria.Registrar(_db, admin.Id, "criar-senha", detalhes: admin.Email);
         await InvalidarAsync(null, admin.Id, agora, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);

@@ -367,6 +367,44 @@ namespace MicroERP.Api.Migrations
                     b.ToTable("Configuracoes");
                 });
 
+            modelBuilder.Entity("MicroERP.Api.Models.DispositivoConfiavelAdmin", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AdminId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevogadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UltimoUsoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("DispositivosConfiaveisAdmin", (string)null);
+                });
+
             modelBuilder.Entity("MicroERP.Api.Models.Empresa", b =>
                 {
                     b.Property<long>("Id")
@@ -1170,6 +1208,17 @@ namespace MicroERP.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("MicroERP.Api.Models.DispositivoConfiavelAdmin", b =>
+                {
+                    b.HasOne("MicroERP.Api.Models.AdminPlataforma", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
                 });
 
             modelBuilder.Entity("MicroERP.Api.Models.ItemOrcamento", b =>

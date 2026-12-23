@@ -475,6 +475,153 @@ public sealed class AdminServicesTests
             new AdminCodigoRequest { Desafio = primeira!.Desafio!, Codigo = codigoAntigo }, null, CancellationToken.None));
     }
 
+    // --- "Lembrar deste dispositivo por 30 dias" (DEC-52) ---
+
+    // Faz o login em duas etapas marcando "lembrar" e devolve o token do dispositivo.
+    private static async Task<string> LembrarDispositivo(AdminAuthService servico, CodigosFalsos codigos)
+    {
+        var primeira = await servico.LoginAsync(Senha(), null, CancellationToken.None);
+        var final = await servico.ConfirmarCodigoAsync(
+            new AdminCodigoRequest { Desafio = primeira!.Desafio!, Codigo = codigos.Enviados[^1].Codigo, LembrarDispositivo = true },
+            null, CancellationToken.None);
+        return final!.Dispositivo!;
+    }
+
+    private static AdminLoginRequest SenhaNoDispositivo(string dispositivo, string senha = "senha-bem-longa-123") =>
+        new() { Email = "equipe@agesto.com", Senha = senha, Dispositivo = dispositivo };
+
+    [Fact]
+    public async Task ConfirmarCodigo_ComLembrar_OProximoLoginNesteDispositivoNaoPedeCodigo()
+    {
+        await using var db = CreateContext();
+        var (servico, codigos) = await AdminCom2fa(db);
+
+        var primeira = await servico.LoginAsync(Senha(), null, CancellationToken.None);
+        var final = await servico.ConfirmarCodigoAsync(
+            new AdminCodigoRequest { Desafio = primeira!.Desafio!, Codigo = codigos.Enviados[^1].Codigo, LembrarDispositivo = true },
+            null, CancellationToken.None);
+
+        Assert.False(string.IsNullOrEmpty(final!.Token));
+        Assert.False(string.IsNullOrEmpty(final.Dispositivo));
+        Assert.InRange(final.DispositivoExpiraEm!.Value, DateTime.UtcNow.AddDays(30).AddMinutes(-1), DateTime.UtcNow.AddDays(30).AddMinutes(1));
+        // O banco guarda só o hash do token.
+        var guardado = Assert.Single(db.DispositivosConfiaveisAdmin);
+        Assert.NotEqual(final.Dispositivo, guardado.TokenHash);
+        Assert.Contains(db.AuditoriasAdmin, a => a.Acao == "dispositivo-lembrado");
+
+        var depois = await servico.LoginAsync(SenhaNoDispositivo(final.Dispositivo!), null, CancellationToken.None);
+
+        Assert.False(depois!.ExigeCodigo);
+        Assert.False(string.IsNullOrEmpty(depois.Token));
+        // Nenhum código novo saiu por email, e o login fica na auditoria como sem código.
+        Assert.Single(codigos.Enviados);
+        Assert.Contains(db.AuditoriasAdmin, a => a.Acao == "login" && a.Detalhes == "Sem código: dispositivo lembrado");
+        Assert.NotNull(db.DispositivosConfiaveisAdmin.Single().UltimoUsoEm);
+    }
+
+    [Fact]
+    public async Task ConfirmarCodigo_SemLembrar_NaoGuardaDispositivo()
+    {
+        await using var db = CreateContext();
+        var (servico, codigos) = await AdminCom2fa(db);
+
+        var primeira = await servico.LoginAsync(Senha(), null, CancellationToken.None);
+        var final = await servico.ConfirmarCodigoAsync(
+            new AdminCodigoRequest { Desafio = primeira!.Desafio!, Codigo = codigos.Enviados[^1].Codigo }, null, CancellationToken.None);
+
+        Assert.Null(final!.Dispositivo);
+        Assert.Null(final.DispositivoExpiraEm);
+        Assert.Empty(db.DispositivosConfiaveisAdmin);
+    }
+
+    [Fact]
+    public async Task Login_DispositivoLembradoNaoDispensaASenha()
+    {
+        await using var db = CreateContext();
+        var (servico, codigos) = await AdminCom2fa(db);
+        var dispositivo = await LembrarDispositivo(servico, codigos);
+
+        Assert.Null(await servico.LoginAsync(SenhaNoDispositivo(dispositivo, "errada"), null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Login_DispositivoVencidoInventadoOuDeOutroAdmin_PedeOCodigo()
+    {
+        await using var db = CreateContext();
+        var (servico, codigos) = await AdminCom2fa(db);
+        var dispositivo = await LembrarDispositivo(servico, codigos);
+
+        Assert.True((await servico.LoginAsync(SenhaNoDispositivo("inventado"), null, CancellationToken.None))!.ExigeCodigo);
+
+        // O dispositivo de outra pessoa da equipe não vale para esta conta.
+        var outro = new AdminPlataforma { Nome = "Outra", Email = "outra@agesto.com", Senha = "x" };
+        db.AdminsPlataforma.Add(outro);
+        await db.SaveChangesAsync();
+        var (doOutro, _) = await DispositivosConfiaveis.EmitirAsync(db, outro.Id, DateTime.UtcNow, CancellationToken.None);
+        await db.SaveChangesAsync();
+        Assert.True((await servico.LoginAsync(SenhaNoDispositivo(doOutro), null, CancellationToken.None))!.ExigeCodigo);
+
+        // Passados os 30 dias, volta a pedir o código.
+        db.DispositivosConfiaveisAdmin.Single(d => d.AdminId != outro.Id).ExpiraEm = DateTime.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+        Assert.True((await servico.LoginAsync(SenhaNoDispositivo(dispositivo), null, CancellationToken.None))!.ExigeCodigo);
+    }
+
+    [Fact]
+    public async Task EsquecerDispositivos_VoltaAPedirOCodigo()
+    {
+        await using var db = CreateContext();
+        var (servico, codigos) = await AdminCom2fa(db);
+        var dispositivo = await LembrarDispositivo(servico, codigos);
+        var adminId = db.AdminsPlataforma.Single().Id;
+
+        Assert.Equal(1, await servico.EsquecerDispositivosAsync(adminId, null, CancellationToken.None));
+
+        Assert.NotNull(db.DispositivosConfiaveisAdmin.Single().RevogadoEm);
+        Assert.Contains(db.AuditoriasAdmin, a => a.Acao == "dispositivos-esquecidos");
+        Assert.True((await servico.LoginAsync(SenhaNoDispositivo(dispositivo), null, CancellationToken.None))!.ExigeCodigo);
+    }
+
+    [Fact]
+    public async Task DefinirAtivo_Desativar_RevogaOsDispositivosLembrados()
+    {
+        await using var db = CreateContext();
+        var (servico, _) = await AdminCom2fa(db);
+        var eu = db.AdminsPlataforma.Single();
+        var outro = new AdminPlataforma { Nome = "Saiu", Email = "saiu@agesto.com", Senha = "x" };
+        db.AdminsPlataforma.Add(outro);
+        await db.SaveChangesAsync();
+        await DispositivosConfiaveis.EmitirAsync(db, outro.Id, DateTime.UtcNow, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        await servico.DefinirAtivoAsync(eu.Id, outro.Id, false, null, CancellationToken.None);
+
+        Assert.NotNull(db.DispositivosConfiaveisAdmin.Single().RevogadoEm);
+    }
+
+    [Fact]
+    public async Task LembrarDispositivo_AcimaDoMaximo_OMaisAntigoDeixaDeValer()
+    {
+        await using var db = CreateContext();
+        var admin = new AdminPlataforma { Nome = "Equipe", Email = "equipe@agesto.com", Senha = "x" };
+        db.AdminsPlataforma.Add(admin);
+        await db.SaveChangesAsync();
+        var inicio = DateTime.UtcNow.AddHours(-1);
+
+        var tokens = new List<string>();
+        for (var i = 0; i <= DispositivosConfiaveis.MaximoPorAdmin; i++)
+        {
+            tokens.Add((await DispositivosConfiaveis.EmitirAsync(db, admin.Id, inicio.AddMinutes(i), CancellationToken.None)).Token);
+            await db.SaveChangesAsync();
+        }
+
+        var agora = DateTime.UtcNow;
+        Assert.Null(await DispositivosConfiaveis.ObterValidoAsync(db, admin.Id, tokens[0], agora, CancellationToken.None));
+        Assert.NotNull(await DispositivosConfiaveis.ObterValidoAsync(db, admin.Id, tokens[1], agora, CancellationToken.None));
+        Assert.NotNull(await DispositivosConfiaveis.ObterValidoAsync(db, admin.Id, tokens[^1], agora, CancellationToken.None));
+        Assert.Equal(DispositivosConfiaveis.MaximoPorAdmin, db.DispositivosConfiaveisAdmin.Count(d => d.RevogadoEm == null));
+    }
+
     [Fact]
     public void MascararEmail_EscondeOMeioDoNome()
     {
