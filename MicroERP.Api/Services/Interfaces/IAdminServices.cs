@@ -7,6 +7,8 @@ public interface IAdminAuthService
 {
     Task<AdminAuthResponse?> LoginAsync(AdminLoginRequest request, string? ip, CancellationToken cancellationToken);
     Task<AdminAuthResponse?> ConfirmarCodigoAsync(AdminCodigoRequest request, string? ip, CancellationToken cancellationToken);
+    // Todos os dispositivos lembrados do admin voltam a pedir o código. Devolve quantos eram.
+    Task<int> EsquecerDispositivosAsync(long adminId, string? ip, CancellationToken cancellationToken);
     Task<AdminResponse> SetupAsync(AdminCriarRequest request, string? chave, string? ip, CancellationToken cancellationToken);
     Task<AdminResponse> ObterAsync(long adminId, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminResponse>> ListarAsync(CancellationToken cancellationToken);

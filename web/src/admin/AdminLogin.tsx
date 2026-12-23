@@ -4,7 +4,7 @@ import { Button, TextField } from '../components/ui'
 import { Logo } from '../components/Logo'
 import { ApiError } from '../lib/api'
 import { queryClient } from '../lib/queryClient'
-import { adminApi, adminLogado, clearAdminToken, setAdminToken } from './sessao'
+import { adminApi, adminLogado, clearAdminDispositivo, clearAdminToken, getAdminDispositivo, setAdminDispositivo, setAdminToken } from './sessao'
 import type { AdminAuthResponse } from './types'
 import './admin.css'
 
@@ -13,12 +13,14 @@ const USING_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 /**
  * Login da equipe do Agesto (área de superadmin). Não usa a conta de cliente.
  * Duas etapas (DEC-52): a senha e, depois, o código de 6 dígitos enviado por email.
+ * Quem marca "Lembrar deste dispositivo" entra só com a senha neste navegador por 30 dias.
  */
 export function AdminLogin() {
   const navigate = useNavigate()
   const [email, setEmail] = useState(USING_MOCKS ? 'equipe@agesto.app' : '')
   const [senha, setSenha] = useState(USING_MOCKS ? 'agesto-admin-123' : '')
   const [codigo, setCodigo] = useState('')
+  const [lembrar, setLembrar] = useState(false)
   const [desafio, setDesafio] = useState<{ token: string; email: string | null } | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -28,14 +30,18 @@ export function AdminLogin() {
 
   const concluir = (r: AdminAuthResponse) => {
     queryClient.removeQueries({ queryKey: ['admin'] })
+    if (r.dispositivo) setAdminDispositivo(r.dispositivo)
     setAdminToken(r.token)
     navigate('/admin', { replace: true })
   }
 
   const pedirCodigo = async () => {
     clearAdminToken()
-    const r = await adminApi.post<AdminAuthResponse>('/api/admin/auth/login', { email: email.trim(), senha })
+    const dispositivo = getAdminDispositivo()
+    const r = await adminApi.post<AdminAuthResponse>('/api/admin/auth/login', { email: email.trim(), senha, ...(dispositivo && { dispositivo }) })
     if (r.exigeCodigo && r.desafio) {
+      // O dispositivo guardado não vale mais (passaram os 30 dias ou foi esquecido).
+      if (dispositivo) clearAdminDispositivo()
       setDesafio({ token: r.desafio, email: r.emailMascarado ?? null })
       setCodigo('')
       return
@@ -73,7 +79,11 @@ export function AdminLogin() {
     setAviso(null)
     setEnviando(true)
     try {
-      const r = await adminApi.post<AdminAuthResponse>('/api/admin/auth/login/codigo', { desafio: desafio.token, codigo: digitos })
+      const r = await adminApi.post<AdminAuthResponse>('/api/admin/auth/login/codigo', {
+        desafio: desafio.token,
+        codigo: digitos,
+        ...(lembrar && { lembrarDispositivo: true }),
+      })
       concluir(r)
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : 'Não foi possível confirmar o código. Tente de novo.')
@@ -131,6 +141,15 @@ export function AdminLogin() {
               autoComplete="one-time-code"
               required
             />
+            <div className="adm-lembrar">
+              <label>
+                <input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} aria-describedby="adm-lembrar-dica" />
+                Lembrar deste dispositivo por 30 dias
+              </label>
+              <span className="hint" id="adm-lembrar-dica">
+                Neste navegador você entra só com a senha, sem o código. Não marque em computador de outra pessoa.
+              </span>
+            </div>
           </div>
           <Button variant="primary" type="submit" disabled={enviando}>
             {enviando ? 'Confirmando…' : 'Entrar'}

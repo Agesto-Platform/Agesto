@@ -36,7 +36,7 @@
   .adm-erro { margin: 0 16px 12px; }
   .adm-cell span { font-size: 12px; color: var(--ink-3); }
   .adm-cell span.ink { font-size: inherit; color: var(--ink); }
-  .adm-acoes { display: inline-flex; gap: 6px; justify-content: flex-end; }
+  .adm-acoes { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
   /* tabela dentro do cartão vai de borda a borda, como nas listas */
   .adm-tabela { padding: 12px 0 0; }
   /* em tela estreita os botões do cabeçalho do cartão descem em vez de sair cortados */
@@ -76,6 +76,11 @@
   .adm-login-card h1 { margin: 6px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
   .adm-login-card .muted { margin: 0; font-size: 13px; color: var(--ink-2); }
   .adm-login-acoes { display: flex; justify-content: space-between; gap: 8px; }
+  /* "Lembrar deste dispositivo": a caixa e, embaixo, o que ela faz */
+  .adm-lembrar { display: grid; gap: 4px; }
+  .adm-lembrar label { display: inline-flex; align-items: flex-start; gap: 9px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+  .adm-lembrar input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: var(--brand); }
+  .adm-lembrar .hint { padding-left: 25px; font-size: 12px; line-height: 1.45; color: var(--ink-3); }
 
   @media (max-width: 760px) {
     .adm-top { height: auto; flex-wrap: wrap; padding: 10px 16px; gap: 10px; }

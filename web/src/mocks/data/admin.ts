@@ -141,23 +141,53 @@ const resumo = (e: EmpresaMock): EmpresaAdminResumo => {
   }
 }
 
+// "Lembrar deste dispositivo" no modo de demonstração: vale até recarregar a página.
+const DISPOSITIVO_DEMO = 'dispositivo-demo'
+let dispositivoLembrado = false
+
 const autenticado = (request: Request) => request.headers.get('Authorization')?.startsWith('Bearer ') === true
 
 export const adminHandlers = [
   // Duas etapas (DEC-52): a senha devolve um desafio; no modo de demonstração o código é 123456.
   http.post('*/api/admin/auth/login', async ({ request }) => {
-    const body = (await request.json()) as { email?: string; senha?: string }
+    const body = (await request.json()) as { email?: string; senha?: string; dispositivo?: string }
     if (body.email !== ADMIN_DEMO_EMAIL || body.senha !== ADMIN_DEMO_SENHA) return fail(401, 'Credenciais inválidas.')
+    if (dispositivoLembrado && body.dispositivo === DISPOSITIVO_DEMO) {
+      auditar('login', null, 'Sem código: dispositivo lembrado')
+      return HttpResponse.json(ok({ token: tokenAdmin(), expiresAt: agora(), admin: admins[0] }, 'Login realizado com sucesso.'))
+    }
     return HttpResponse.json(
       ok({ token: '', expiresAt: agora(), admin: admins[0], exigeCodigo: true, desafio: 'demo', emailMascarado: 'eq***@agesto.app' }, 'Enviamos um código para o seu email.'),
     )
   }),
 
   http.post('*/api/admin/auth/login/codigo', async ({ request }) => {
-    const body = (await request.json()) as { desafio?: string; codigo?: string }
+    const body = (await request.json()) as { desafio?: string; codigo?: string; lembrarDispositivo?: boolean }
     if (body.desafio !== 'demo' || body.codigo !== ADMIN_DEMO_CODIGO)
       return fail(401, 'Código inválido ou expirado. Confira o email ou entre de novo.')
-    return HttpResponse.json(ok({ token: tokenAdmin(), expiresAt: agora(), admin: admins[0] }, 'Login realizado com sucesso.'))
+    const lembrar = body.lembrarDispositivo === true
+    if (lembrar) {
+      dispositivoLembrado = true
+      auditar('dispositivo-lembrado', null, 'Sem código neste dispositivo por 30 dias')
+    }
+    return HttpResponse.json(
+      ok(
+        {
+          token: tokenAdmin(), expiresAt: agora(), admin: admins[0],
+          dispositivo: lembrar ? DISPOSITIVO_DEMO : null,
+          dispositivoExpiraEm: lembrar ? new Date(Date.now() + 30 * 86_400_000).toISOString() : null,
+        },
+        'Login realizado com sucesso.',
+      ),
+    )
+  }),
+
+  http.post('*/api/admin/auth/dispositivos/esquecer', ({ request }) => {
+    if (!autenticado(request)) return fail(401, 'Não autenticado.')
+    const quantos = dispositivoLembrado ? 1 : 0
+    dispositivoLembrado = false
+    auditar('dispositivos-esquecidos', null, `${quantos} dispositivo(s)`)
+    return HttpResponse.json(ok({ dispositivos: quantos }, 'Dispositivos esquecidos. O próximo login pede o código.'))
   }),
 
   http.get('*/api/admin/empresas', ({ request }) => {

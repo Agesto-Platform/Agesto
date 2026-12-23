@@ -122,6 +122,17 @@ public sealed class AdminAuthController : AdminControllerBase
         var admin = await _service.ObterAsync(adminId, cancellationToken);
         return Ok(new ApiResponse { Success = true, Message = "Administrador.", Data = admin });
     }
+
+    // "Esquecer dispositivos lembrados": todos os navegadores do próprio admin
+    // voltam a pedir o código no próximo login (DEC-52).
+    [HttpPost("dispositivos/esquecer")]
+    [Authorize(Policy = Policies.AdminPlataforma)]
+    public async Task<ActionResult<ApiResponse>> EsquecerDispositivos(CancellationToken cancellationToken)
+    {
+        if (!TryGetAdminId(out var adminId)) return Erro(StatusCodes.Status401Unauthorized, "Token inválido.");
+        var quantos = await _service.EsquecerDispositivosAsync(adminId, Ip, cancellationToken);
+        return Ok(new ApiResponse { Success = true, Message = "Dispositivos esquecidos. O próximo login pede o código.", Data = new { dispositivos = quantos } });
+    }
 }
 
 [ApiController]

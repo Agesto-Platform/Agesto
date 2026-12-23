@@ -21,6 +21,9 @@ export interface AdminAuthResponse {
   exigeCodigo?: boolean
   desafio?: string | null
   emailMascarado?: string | null
+  /** "Lembrar deste dispositivo": token que o navegador guarda e manda nos próximos logins. */
+  dispositivo?: string | null
+  dispositivoExpiraEm?: string | null
 }
 
 /** Convite para a equipe: a pessoa cria a senha pelo link do email (DEC-55). */

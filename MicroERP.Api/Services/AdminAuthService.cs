@@ -89,7 +89,13 @@ public sealed class AdminAuthService : IAdminAuthService
         admin.TentativasLoginFalhas = 0;
         admin.BloqueadoAte = null;
 
-        if (DoisFatores)
+        // Dispositivo lembrado (DEC-52): a senha confere e o token deste navegador
+        // ainda vale, então a segunda etapa é dispensada.
+        var lembrado = DoisFatores
+            ? await DispositivosConfiaveis.ObterValidoAsync(_db, admin.Id, request.Dispositivo, agora, cancellationToken)
+            : null;
+
+        if (DoisFatores && lembrado is null)
         {
             // Segunda etapa: código de 6 dígitos por email, amarrado a este login pelo desafio.
             var desafio = Base64Url(RandomNumberGenerator.GetBytes(32));
@@ -110,8 +116,15 @@ public sealed class AdminAuthService : IAdminAuthService
             };
         }
 
+        if (lembrado is not null)
+        {
+            lembrado.UltimoUsoEm = agora;
+            // Um código pedido antes e ainda não usado deixa de valer.
+            LimparDesafio(admin);
+        }
         admin.UltimoAcessoEm = agora;
-        AdminAuditoria.Registrar(_db, admin.Id, "login", ip: ip);
+        AdminAuditoria.Registrar(_db, admin.Id, "login",
+            detalhes: lembrado is null ? null : "Sem código: dispositivo lembrado", ip: ip);
         await _db.SaveChangesAsync(cancellationToken);
 
         return GerarToken(admin);
@@ -154,8 +167,28 @@ public sealed class AdminAuthService : IAdminAuthService
         LimparDesafio(admin);
         admin.UltimoAcessoEm = agora;
         AdminAuditoria.Registrar(_db, admin.Id, "login", ip: ip);
+
+        (string Token, DateTime ExpiraEm)? dispositivo = null;
+        if (request.LembrarDispositivo)
+        {
+            dispositivo = await DispositivosConfiaveis.EmitirAsync(_db, admin.Id, agora, cancellationToken);
+            AdminAuditoria.Registrar(_db, admin.Id, "dispositivo-lembrado",
+                detalhes: $"Sem código neste dispositivo por {DispositivosConfiaveis.Validade.Days} dias", ip: ip);
+        }
         await _db.SaveChangesAsync(cancellationToken);
-        return GerarToken(admin);
+
+        var resposta = GerarToken(admin);
+        resposta.Dispositivo = dispositivo?.Token;
+        resposta.DispositivoExpiraEm = dispositivo?.ExpiraEm;
+        return resposta;
+    }
+
+    public async Task<int> EsquecerDispositivosAsync(long adminId, string? ip, CancellationToken cancellationToken)
+    {
+        var quantos = await DispositivosConfiaveis.RevogarTodosAsync(_db, adminId, DateTime.UtcNow, cancellationToken);
+        AdminAuditoria.Registrar(_db, adminId, "dispositivos-esquecidos", detalhes: $"{quantos} dispositivo(s)", ip: ip);
+        await _db.SaveChangesAsync(cancellationToken);
+        return quantos;
     }
 
     private static void LimparDesafio(AdminPlataforma admin)
@@ -251,6 +284,8 @@ public sealed class AdminAuthService : IAdminAuthService
         var alvo = await _db.AdminsPlataforma.FirstOrDefaultAsync(a => a.Id == alvoId, cancellationToken)
             ?? throw new NotFoundException("Administrador não encontrado.");
         alvo.Ativo = ativo;
+        // Quem perde o acesso perde também os dispositivos lembrados: se voltar, o código é pedido de novo.
+        if (!ativo) await DispositivosConfiaveis.RevogarTodosAsync(_db, alvo.Id, DateTime.UtcNow, cancellationToken);
 
         AdminAuditoria.Registrar(_db, adminId, ativo ? "reativar-admin" : "desativar-admin", detalhes: alvo.Email, ip: ip);
         await _db.SaveChangesAsync(cancellationToken);
