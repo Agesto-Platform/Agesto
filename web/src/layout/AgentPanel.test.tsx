@@ -88,6 +88,31 @@ describe('AgentPanel', () => {
     )
   })
 
+  it('mostra negrito, listas e parágrafos da resposta, sem os símbolos; a pergunta fica como foi digitada', async () => {
+    post.mockResolvedValue({
+      resposta: 'O estoque fica em **Produtos**.\n\n## Acabando\n- **Gás R410A**: 4 dias\n- Fita `PVC`\n- Cano\n\n1. Repor\n2. Conferir',
+      modelo: 'm',
+    })
+    const user = userEvent.setup()
+    render(<AgentPanel period="mes" onClose={() => {}} />)
+
+    await user.type(screen.getByLabelText('Pergunta para o Agente'), 'Onde vejo o **estoque**?{Enter}')
+
+    const tela = await screen.findByText('Produtos')
+    expect(tela.tagName).toBe('STRONG')
+    expect(tela.closest('p')).toHaveTextContent('O estoque fica em Produtos.')
+    expect(screen.getByText('Acabando').tagName).toBe('STRONG')
+    const listas = screen.getAllByRole('list').filter((l) => l.closest('.msg-texto'))
+    expect(listas.map((l) => [l.tagName, l.children.length])).toEqual([
+      ['UL', 3],
+      ['OL', 2],
+    ])
+    expect(screen.getByText('Fita PVC')).toBeInTheDocument()
+    expect(document.querySelector('.msg.agente')).not.toHaveTextContent(/[*#`]/)
+    // a pergunta do Dono não é interpretada
+    expect(screen.getByText('Onde vejo o **estoque**?')).toBeInTheDocument()
+  })
+
   it('o atalho pergunta direto e a próxima pergunta leva o histórico', async () => {
     post.mockResolvedValueOnce({ resposta: 'Restam 6 kg de gás.', modelo: 'm' })
     post.mockResolvedValueOnce({ resposta: 'Repor 20 kg.', modelo: 'm' })
