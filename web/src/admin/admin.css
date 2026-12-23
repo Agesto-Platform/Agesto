@@ -37,6 +37,17 @@
   .adm-cell span { font-size: 12px; color: var(--ink-3); }
   .adm-cell span.ink { font-size: inherit; color: var(--ink); }
   .adm-acoes { display: inline-flex; gap: 6px; justify-content: flex-end; }
+  /* tabela dentro do cartão vai de borda a borda, como nas listas */
+  .adm-tabela { padding: 12px 0 0; }
+  /* em tela estreita os botões do cabeçalho do cartão descem em vez de sair cortados */
+  .adm-bloco .card-head { flex-wrap: wrap; row-gap: 10px; }
+  .adm-sangria { margin: 0 -16px -16px; }
+  /* chamado: resposta ao Dono e, separado, a mudança de situação sem responder */
+  .adm-resposta { display: grid; gap: 14px; padding: 16px 18px 18px; border-top: 1px solid var(--line); }
+  .adm-resposta .hint { font-size: 12px; color: var(--ink-3); }
+  .adm-resposta-enviar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .adm-resposta-enviar .field { flex: 1 1 180px; }
+  .adm-so-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
   .adm-voltar { margin: 0; font-size: 13px; }
   .adm-voltar a { color: var(--ink-2); text-decoration: none; }
   .adm-alerta { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--neg-bg); color: var(--neg-ink); font-size: 13px; }
