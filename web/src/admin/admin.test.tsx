@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AdminLayout } from './AdminLayout'
@@ -84,5 +85,40 @@ describe('área de superadmin', () => {
     expect(screen.getByText('Bloqueada')).toBeInTheDocument()
     expect(screen.getByText('1 de 2 ativos')).toBeInTheDocument()
     expect(get).toHaveBeenCalledWith('/api/admin/empresas')
+  })
+
+  it('o resumo conta as empresas por situação e filtra a lista', async () => {
+    setAdminToken(jwt({ sub: '1', escopo: 'plataforma', name: 'Equipe', exp: exp() }))
+    const base = {
+      documento: null, createdAt: '2026-08-01T00:00:00Z', totalUsuarios: 1, usuariosAtivos: 1, donoNome: 'Dono', donoEmail: null,
+      ultimoAcessoEm: null, pagoAte: '2027-01-20', licencasFuncionarios: 1, diasParaVencer: null, diasDeAtraso: null,
+    }
+    get.mockResolvedValue([
+      { ...base, id: 1, nome: 'Clima Bom', ativa: true, situacaoAssinatura: 'EmDia' },
+      { ...base, id: 2, nome: 'Boa Luz', ativa: true, situacaoAssinatura: 'EmCarencia' },
+      { ...base, id: 3, nome: 'Hidráulica Rápida', ativa: false, situacaoAssinatura: 'Atrasada' },
+    ])
+    const user = userEvent.setup()
+
+    emRotas('/admin')
+
+    await screen.findByText('Clima Bom')
+    const contagem = () => document.querySelector('.adm-contagem')
+    expect(contagem()).toHaveTextContent('3 empresas')
+    expect(screen.getByRole('button', { name: /Precisam de atenção/ })).toHaveTextContent('2')
+    const bloqueadas = screen.getByRole('button', { name: /Bloqueadas/ })
+    expect(bloqueadas).toHaveTextContent('1')
+
+    await user.click(bloqueadas)
+
+    expect(bloqueadas).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Clima Bom')).not.toBeInTheDocument()
+    expect(screen.getByText('Hidráulica Rápida')).toBeInTheDocument()
+    expect(contagem()).toHaveTextContent('1 de 3 empresas')
+    expect(screen.getByLabelText('Assinatura')).toHaveValue('bloqueadas')
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+
+    expect(screen.getByText('Clima Bom')).toBeInTheDocument()
   })
 })
