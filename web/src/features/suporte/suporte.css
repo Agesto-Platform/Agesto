@@ -1,5 +1,8 @@
 /* Chamados de suporte (DEC-60): conversa usada no painel e no superadmin. */
 .ticket { display: flex; flex-direction: column; gap: 14px; }
+/* na gaveta (painel e superadmin) a conversa não encosta nas bordas */
+.drawer-body > .ticket { padding: 16px 18px 18px; }
+.drawer-body > .hint { margin: 0; padding: 16px 18px; }
 .ticket-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
 .ticket-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ticket-msg { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); }

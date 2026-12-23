@@ -4,25 +4,11 @@ import { Badge, Button, DataTable, Drawer, PageHead, SearchBox, TextField, useTo
 import { SITUACAO, vencimentoTexto } from '../lib/assinatura'
 import type { SituacaoAssinatura } from '../types/api'
 import { ApiError } from '../lib/api'
-import { dataCurta, paraData } from '../lib/format'
+import { comAno, ultimoAcesso } from './datas'
 import { avisoDeEnvio, useCriarEmpresa, useEmpresasAdmin } from './queries'
 import type { EmpresaAdminCriarInput, EmpresaAdminResumo } from './types'
 
 const VAZIO: EmpresaAdminCriarInput = { nomeEmpresa: '', documento: '', nomeDono: '', emailDono: '' }
-
-const DIA_MS = 86_400_000
-const comAno = (iso: string) => `${dataCurta(iso)} ${paraData(iso).getFullYear()}`
-
-/** "Hoje", "Ontem", "Há 5 dias"; depois de um mês, a data. */
-function ultimoAcesso(iso: string | null): string {
-  if (!iso) return 'Nunca'
-  const d = paraData(iso)
-  const hoje = new Date()
-  const dias = Math.round((new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / DIA_MS)
-  if (dias <= 0) return 'Hoje'
-  if (dias === 1) return 'Ontem'
-  return dias <= 30 ? `Há ${dias} dias` : comAno(iso)
-}
 
 const COLUNAS: Column<EmpresaAdminResumo>[] = [
   {
