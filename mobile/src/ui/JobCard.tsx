@@ -1,6 +1,6 @@
-import { View, Text, Pressable, StyleSheet, Linking } from 'react-native'
+import { View, Text, Pressable, Linking } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, radius, space, font } from './theme'
+import { criarEstilos, radius, space, font, useCores } from './theme'
 import { urlNavegacao } from '@/features/rota/montarRota'
 import { linkWhatsApp } from '@/lib/whatsapp'
 import type { AgendaItem } from '@/types/api'
@@ -34,6 +34,8 @@ export function JobCard({
   naLista?: boolean
   divisoria?: boolean
 }) {
+  const styles = useEstilos()
+  const cores = useCores()
   const whatsapp = linkWhatsApp(item.clienteTelefone)
   return (
     <View style={[styles.job, highlight && styles.next, naLista && styles.naLista, divisoria && styles.divisoria]}>
@@ -54,7 +56,7 @@ export function JobCard({
         <Text style={styles.client}>{item.clienteNome}</Text>
         {item.enderecoResumo && (
           <View style={styles.addrRow}>
-            <Ionicons name="location-outline" size={13} color={colors.ink4} />
+            <Ionicons name="location-outline" size={13} color={cores.ink4} />
             <Text style={styles.addr} numberOfLines={1}>
               {item.enderecoResumo}
             </Text>
@@ -80,7 +82,7 @@ export function JobCard({
           accessibilityLabel={`WhatsApp de ${item.clienteNome}`}
           style={({ pressed }) => [styles.go, pressed && { opacity: 0.8 }]}
         >
-          <Ionicons name="logo-whatsapp" size={19} color={colors.brandInk} />
+          <Ionicons name="logo-whatsapp" size={19} color={cores.brandInk} />
         </Pressable>
       )}
       {item.enderecoCompleto ? (
@@ -90,42 +92,42 @@ export function JobCard({
           accessibilityLabel={`Ir até ${item.clienteNome}`}
           style={({ pressed }) => [styles.go, pressed && { opacity: 0.8 }]}
         >
-          <Ionicons name="navigate" size={18} color={colors.brandInk} />
+          <Ionicons name="navigate" size={18} color={cores.brandInk} />
         </Pressable>
       ) : (
         <View style={styles.go}>
-          <Ionicons name="chevron-forward" size={19} color={colors.brandInk} />
+          <Ionicons name="chevron-forward" size={19} color={cores.brandInk} />
         </View>
       )}
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   job: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3.5),
-    backgroundColor: colors.surface,
+    backgroundColor: cores.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: cores.line,
     borderRadius: radius.card,
     padding: space(3.5),
   },
   naLista: { borderWidth: 0, borderRadius: 0 },
-  divisoria: { borderBottomWidth: 1, borderBottomColor: colors.line2 },
+  divisoria: { borderBottomWidth: 1, borderBottomColor: cores.line2 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(3.5) },
-  next: { borderColor: colors.brandLine },
+  next: { borderColor: cores.brandLine },
   time: { width: 52, alignItems: 'center' },
-  timeH: { fontSize: 18, fontFamily: font.semibold, color: colors.ink },
+  timeH: { fontSize: 18, fontFamily: font.semibold, color: cores.ink },
   body: { flex: 1, gap: space(1) },
-  title: { fontSize: 15.5, fontFamily: font.semibold, color: colors.ink },
-  client: { fontFamily: font.regular, fontSize: 14, color: colors.ink2 },
+  title: { fontSize: 15.5, fontFamily: font.semibold, color: cores.ink },
+  client: { fontFamily: font.regular, fontSize: 14, color: cores.ink2 },
   addrRow: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
-  addr: { fontFamily: font.regular, flex: 1, fontSize: 13, color: colors.ink3 },
-  badge: { marginTop: space(1), backgroundColor: colors.brand, borderRadius: radius.pill, paddingHorizontal: space(2.25), paddingVertical: space(1), alignSelf: 'flex-start' },
-  badgeText: { color: '#fff', fontSize: 11.5, fontFamily: font.semibold },
-  etiqueta: { marginTop: space(1), backgroundColor: colors.surface2, borderRadius: radius.pill, paddingHorizontal: space(2.25), paddingVertical: space(1), alignSelf: 'flex-start' },
-  etiquetaText: { color: colors.ink2, fontSize: 11.5, fontFamily: font.semibold },
-  go: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-})
+  addr: { fontFamily: font.regular, flex: 1, fontSize: 13, color: cores.ink3 },
+  badge: { marginTop: space(1), backgroundColor: cores.brand, borderRadius: radius.pill, paddingHorizontal: space(2.25), paddingVertical: space(1), alignSelf: 'flex-start' },
+  badgeText: { color: cores.onBrand, fontSize: 11.5, fontFamily: font.semibold },
+  etiqueta: { marginTop: space(1), backgroundColor: cores.surface2, borderRadius: radius.pill, paddingHorizontal: space(2.25), paddingVertical: space(1), alignSelf: 'flex-start' },
+  etiquetaText: { color: cores.ink2, fontSize: 11.5, fontFamily: font.semibold },
+  go: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: cores.brandSoft, alignItems: 'center', justifyContent: 'center' },
+}))

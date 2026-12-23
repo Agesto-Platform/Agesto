@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native'
+import { View, Text, Pressable, ScrollView } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter, useFocusEffect } from 'expo-router'
 import { Screen } from '@/ui/Screen'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { db } from '@/db/instance'
 import { CampoBusca } from '@/ui/CampoBusca'
 import { combinaBusca } from '@/features/busca/busca'
@@ -19,6 +19,8 @@ interface Row {
 }
 
 export default function Clientes() {
+  const styles = useEstilos()
+  const cores = useCores()
   const router = useRouter()
   const [rows, setRows] = useState<Row[]>([])
   const [busca, setBusca] = useState('')
@@ -48,7 +50,7 @@ export default function Clientes() {
       <View style={styles.header}>
         <Text style={styles.title}>Clientes</Text>
         <Pressable onPress={() => router.push('/cliente-novo')} style={({ pressed }) => [styles.novo, pressed && { opacity: 0.9 }]}>
-          <Ionicons name="add" size={18} color="#fff" />
+          <Ionicons name="add" size={18} color={cores.onBrand} />
           <Text style={styles.novoText}>Novo</Text>
         </Pressable>
       </View>
@@ -98,7 +100,7 @@ export default function Clientes() {
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -106,12 +108,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(4),
     paddingVertical: space(3.5),
     borderBottomWidth: 1,
-    borderBottomColor: colors.line2,
-    backgroundColor: colors.surface,
+    borderBottomColor: cores.line2,
+    backgroundColor: cores.surface,
   },
-  title: { fontSize: 22, fontFamily: font.semibold, color: colors.ink, letterSpacing: -0.3 },
-  novo: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2) },
-  novoText: { color: '#fff', fontFamily: font.semibold, fontSize: 13.5 },
+  title: { fontSize: 22, fontFamily: font.semibold, color: cores.ink, letterSpacing: -0.3 },
+  novo: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), backgroundColor: cores.brand, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2) },
+  novoText: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 13.5 },
   busca: { paddingHorizontal: space(4), paddingTop: space(3) },
 
   body: { padding: space(4), gap: space(2.5) },
@@ -119,19 +121,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    backgroundColor: colors.surface,
+    backgroundColor: cores.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: cores.line,
     borderRadius: radius.sm,
     padding: space(3.5),
   },
-  avatar: { width: 38, height: 38, borderRadius: radius.pill, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.brandInk, fontFamily: font.semibold, fontSize: 15 },
-  rowName: { fontSize: 15, fontFamily: font.semibold, color: colors.ink },
-  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.ink3, marginTop: 2 },
-  badge: { backgroundColor: colors.warnSoft, borderRadius: radius.pill, paddingHorizontal: space(2.25), paddingVertical: space(1) },
-  badgeText: { color: colors.warn, fontSize: 11, fontFamily: font.semibold },
-  badgeBad: { backgroundColor: colors.badSoft },
-  badgeBadText: { color: colors.bad },
-  empty: { fontFamily: font.regular, fontSize: 13, color: colors.ink3, textAlign: 'center', marginTop: space(6) },
-})
+  avatar: { width: 38, height: 38, borderRadius: radius.pill, backgroundColor: cores.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: cores.brandInk, fontFamily: font.semibold, fontSize: 15 },
+  rowName: { fontSize: 15, fontFamily: font.semibold, color: cores.ink },
+  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: cores.ink3, marginTop: 2 },
+  badge: { backgroundColor: cores.warnSoft, borderRadius: radius.pill, paddingHorizontal: space(2.25), paddingVertical: space(1) },
+  badgeText: { color: cores.warn, fontSize: 11, fontFamily: font.semibold },
+  badgeBad: { backgroundColor: cores.badSoft },
+  badgeBadText: { color: cores.bad },
+  empty: { fontFamily: font.regular, fontSize: 13, color: cores.ink3, textAlign: 'center', marginTop: space(6) },
+}))

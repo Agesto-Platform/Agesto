@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native'
+import { View, Text, Pressable, ScrollView } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Screen } from '@/ui/Screen'
 import { JobCard } from '@/ui/JobCard'
-import { colors, radius, space, font } from '@/ui/theme'
+import { criarEstilos, radius, space, font, useCores } from '@/ui/theme'
 import { db } from '@/db/instance'
 import { getConfig } from '@/lib/appConfig'
 import { acaoDaAgenda } from '@/features/agenda/acaoDaAgenda'
@@ -63,6 +63,8 @@ function agrupar(items: AgendaItem[]): DayGroup[] {
 }
 
 export default function Agenda() {
+  const styles = useEstilos()
+  const cores = useCores()
   const router = useRouter()
   const [groups, setGroups] = useState<DayGroup[]>([])
   const [podeAgendar, setPodeAgendar] = useState(false)
@@ -101,7 +103,7 @@ export default function Agenda() {
             onPress={() => router.push('/registrar?modo=agendar')}
             style={({ pressed }) => [styles.novo, pressed && { opacity: 0.9 }]}
           >
-            <Ionicons name="add" size={18} color="#fff" />
+            <Ionicons name="add" size={18} color={cores.onBrand} />
             <Text style={styles.novoText}>Agendar</Text>
           </Pressable>
         )}
@@ -132,7 +134,7 @@ export default function Agenda() {
   )
 }
 
-const styles = StyleSheet.create({
+const useEstilos = criarEstilos((cores) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -140,13 +142,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(4),
     paddingVertical: space(3.5),
     borderBottomWidth: 1,
-    borderBottomColor: colors.line2,
-    backgroundColor: colors.surface,
+    borderBottomColor: cores.line2,
+    backgroundColor: cores.surface,
   },
-  title: { fontSize: 22, fontFamily: font.semibold, color: colors.ink, letterSpacing: -0.3 },
-  count: { fontFamily: font.regular, fontSize: 13, color: colors.ink3, marginTop: 2 },
-  novo: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), backgroundColor: colors.brand, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2) },
-  novoText: { color: '#fff', fontFamily: font.semibold, fontSize: 13.5 },
+  title: { fontSize: 22, fontFamily: font.semibold, color: cores.ink, letterSpacing: -0.3 },
+  count: { fontFamily: font.regular, fontSize: 13, color: cores.ink3, marginTop: 2 },
+  novo: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), backgroundColor: cores.brand, borderRadius: radius.sm, paddingHorizontal: space(3), paddingVertical: space(2) },
+  novoText: { color: cores.onBrand, fontFamily: font.semibold, fontSize: 13.5 },
 
   body: { padding: space(4), gap: space(4) },
   group: { gap: space(2.5) },
@@ -155,8 +157,8 @@ const styles = StyleSheet.create({
     fontFamily: font.semibold,
     letterSpacing: 1,
     textTransform: 'uppercase',
-    color: colors.ink3,
+    color: cores.ink3,
     paddingHorizontal: space(1),
   },
-  empty: { fontFamily: font.regular, fontSize: 13, color: colors.ink3, textAlign: 'center', marginTop: space(6) },
-})
+  empty: { fontFamily: font.regular, fontSize: 13, color: cores.ink3, textAlign: 'center', marginTop: space(6) },
+}))
